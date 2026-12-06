@@ -18,7 +18,7 @@ import { useSelector } from '@xstate/store/react'
 import { FileQuestionIcon } from 'lucide-react'
 import { VimShortcutHelper } from '../vim/VimShortcutHelper'
 import { VimEngine } from '@common/VimEngine'
-import { getFullPathForBuffer } from '../directoryStore/directoryPureHelpers'
+import { getInsertBuffer } from '../directoryStore/directoryPureHelpers'
 
 function CategoryIcon({ category }: { category: FileCategory | 'folder' }) {
   const config = CategoryHelpers.get(category)
@@ -175,15 +175,7 @@ function DirectoryNameCell({ item, ctx }: { item: RealDirectoryItem; ctx: Column
 }
 
 function VimModeName({ ctx, row, index }: { ctx: ColumnsContext; row: StrDirectoryItem; index: number }) {
-  const isInsert = useSelector(directoryStore, s => {
-    if (s.context.vim.mode !== 'insert') return false
-    const directory = s.context.directoriesById[ctx.directoryId]
-    if (!directory) return false
-    const fullPath = getFullPathForBuffer(directory.directory)
-    const buffer = s.context.vim.buffers[fullPath]
-    if (!buffer) return false
-    return buffer.cursor.line === index
-  })
+  const isInsert = useSelector(directoryStore, s => getInsertBuffer(s.context, ctx.directoryId)?.cursor.line === index)
 
   if (!isInsert) return <span data-no-drag-to-select>{row.str}</span>
 

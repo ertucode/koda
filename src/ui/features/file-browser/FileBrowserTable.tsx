@@ -32,7 +32,7 @@ import { errorResponseToMessage, GenericError } from '@common/GenericError'
 import { getWindowElectron } from '@/getWindowElectron'
 import { Button } from '@/lib/components/button'
 import { VimCursor } from './vim/VimCursor'
-import { getFullPathForBuffer } from './directoryStore/directoryPureHelpers'
+import { getInsertBuffer } from './directoryStore/directoryPureHelpers'
 import { VimFuzzyHighlight } from './vim/VimFuzzyHighlight'
 import { useClipboardState } from './useClipboardState'
 
@@ -58,14 +58,7 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
 
   const insertBuffer = useSelector(
     directoryStore,
-    s => {
-      if (s.context.vim.mode !== 'insert') return
-      const directory = s.context.directoriesById[directoryId]
-      if (!directory) return
-      const fullPath = getFullPathForBuffer(directory.directory)
-      const buffer = s.context.vim.buffers[fullPath]
-      return buffer
-    },
+    s => getInsertBuffer(s.context, directoryId),
     (a, b) => {
       if (a && b) return a.cursor.line === b.cursor.line
       return a === b

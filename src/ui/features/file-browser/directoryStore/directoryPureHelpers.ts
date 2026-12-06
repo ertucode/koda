@@ -24,6 +24,20 @@ export function selectBuffer(state: DirectoryContext, directoryId: DirectoryId |
   return buffer
 }
 
+/**
+ * The vim buffer that should currently render an insert-mode input for a directory.
+ * Insert mode is global, so only the active directory may show an input. Otherwise every
+ * visible pane whose cursor happens to be on the same line would render one too.
+ */
+export function getInsertBuffer(state: DirectoryContext, directoryId: DirectoryId) {
+  if (state.vim.mode !== 'insert') return undefined
+  if (state.activeDirectoryId !== directoryId) return undefined
+  const directory = state.directoriesById[directoryId]
+  if (!directory) return undefined
+  const fullPath = getFullPathForBuffer(directory.directory)
+  return state.vim.buffers[fullPath]
+}
+
 export function directoryInfoEquals(a: DirectoryInfo, b: DirectoryInfo): boolean {
   if (a.type !== b.type) return false
   if (a.type === 'path' && b.type === 'path') return a.fullPath === b.fullPath
