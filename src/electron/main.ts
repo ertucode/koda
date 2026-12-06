@@ -4,7 +4,8 @@ import os, { homedir } from 'os'
 import { ipcHandle, isDev } from './util.js'
 import fsSync from 'fs'
 import { getPreloadPath, getPreviewPreloadPath, getUIPath } from './pathResolver.js'
-import { getFilesAndFoldersInDirectory, getFileInfoByPaths } from './utils/get-files-and-folders-in-directory.js'
+import { getFileInfoByPaths } from './utils/get-files-and-folders-in-directory.js'
+import { getFilesAndFoldersInDirectoryNative } from './utils/get-files-and-folders-in-directory-native.js'
 import { openFile } from './utils/open-file.js'
 import { expandHome } from './utils/expand-home.js'
 import { captureRect } from './utils/capture-rect.js'
@@ -204,7 +205,7 @@ app.on('ready', () => {
     pendingOpenPath ?? process.argv.find(a => a.startsWith('--initial-path='))?.replace('--initial-path=', '')
   createWindow({ initialPath })
 
-  ipcHandle('getFilesAndFoldersInDirectory', getFilesAndFoldersInDirectory)
+  ipcHandle('getFilesAndFoldersInDirectory', getFilesAndFoldersInDirectoryNative)
   ipcHandle('openFile', openFile)
   ipcHandle('onDragStart', async ({ files, rect }, event) => {
     const image = await captureRect(rect, event)

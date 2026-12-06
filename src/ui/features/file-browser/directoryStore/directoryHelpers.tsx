@@ -134,7 +134,7 @@ function formatBytes(bytes: number): string {
  * Compares two directory data arrays to check if they're equal
  * Ignores size differences for directories as they may not be loaded yet
  */
-function areDirectoryContentsEqual(
+export function areDirectoryContentsEqual(
   oldData: GetFilesAndFoldersInDirectoryItem[],
   newData: GetFilesAndFoldersInDirectoryItem[]
 ): boolean {

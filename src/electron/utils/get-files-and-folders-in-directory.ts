@@ -6,31 +6,17 @@ import { GetFilesAndFoldersInDirectoryItem } from '../../common/Contracts.js'
 import { GenericError, GenericResult } from '../../common/GenericError.js'
 import { Result } from '../../common/Result.js'
 import { formatFileSize } from '../../common/file-size.js'
+import { formatModifiedAt, formatPermissions } from './file-listing-format.js'
 
 // Re-export for backwards compatibility
 export const formatSize = formatFileSize
-
-/**
- * Format file permissions as a Unix-style string (e.g., "rwxr-xr-x")
- */
-export function formatPermissions(mode: number): string {
-  const perms = mode & 0o777
-  const owner = (perms >> 6) & 7
-  const group = (perms >> 3) & 7
-  const others = perms & 7
-
-  const format = (n: number) => {
-    return (n & 4 ? 'r' : '-') + (n & 2 ? 'w' : '-') + (n & 1 ? 'x' : '-')
-  }
-
-  return format(owner) + format(group) + format(others)
-}
+export { formatPermissions } from './file-listing-format.js'
 
 async function safeStat(filePath: string) {
   try {
     return await fs.stat(filePath)
-  } catch (err: any) {
-    if (err.code === 'ENOENT') {
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       return null // file doesn't exist
     }
     throw err // other errors
@@ -59,7 +45,7 @@ export async function getFilesAndFoldersInDirectory(
             sizeStr: stat?.size ? formatSize(stat.size) : '--',
             size: stat?.size,
             modifiedTimestamp: stat?.mtime.getTime(),
-            modifiedAt: stat?.mtime.toLocaleString('tr-TR', dateOptions),
+            modifiedAt: formatModifiedAt(stat?.mtime),
             permissions: stat?.mode !== undefined ? formatPermissions(stat.mode) : undefined,
           }
           return item
@@ -75,7 +61,7 @@ export async function getFilesAndFoldersInDirectory(
           sizeStr: '--',
           size: null,
           modifiedTimestamp: stat?.mtime.getTime(),
-          modifiedAt: stat?.mtime.toLocaleString('tr-TR', dateOptions),
+          modifiedAt: formatModifiedAt(stat?.mtime),
           permissions: stat?.mode !== undefined ? formatPermissions(stat.mode) : undefined,
         }
       })
@@ -88,15 +74,6 @@ export async function getFilesAndFoldersInDirectory(
     }
     return GenericError.Unknown(error)
   }
-}
-
-const dateOptions: Intl.DateTimeFormatOptions = {
-  day: '2-digit',
-  month: 'short', // "May"
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false, // 24-hour format
 }
 
 export async function getFileInfoByPaths(filePaths: string[]): Promise<GetFilesAndFoldersInDirectoryItem[]> {
@@ -119,7 +96,7 @@ export async function getFileInfoByPaths(filePaths: string[]): Promise<GetFilesA
           sizeStr: '--',
           size: null,
           modifiedTimestamp: stat.mtime.getTime(),
-          modifiedAt: stat.mtime.toLocaleString('tr-TR', dateOptions),
+          modifiedAt: formatModifiedAt(stat.mtime),
           fullPath,
           permissions: formatPermissions(stat.mode),
         }
@@ -134,7 +111,7 @@ export async function getFileInfoByPaths(filePaths: string[]): Promise<GetFilesA
         sizeStr: stat.size ? formatSize(stat.size) : '--',
         size: stat.size,
         modifiedTimestamp: stat.mtime.getTime(),
-        modifiedAt: stat.mtime.toLocaleString('tr-TR', dateOptions),
+        modifiedAt: formatModifiedAt(stat.mtime),
         fullPath,
         permissions: formatPermissions(stat.mode),
       }

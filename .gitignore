@@ -27,3 +27,6 @@ vendor-bin/**
 *.njsproj
 *.sln
 *.sw?
+
+# Native addon build output
+native/listdir/build/

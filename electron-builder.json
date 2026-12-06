@@ -12,6 +12,7 @@
     "vendor-bin/ffmpeg",
     "vendor-bin/7zz"
   ],
+  "asarUnpack": ["dist-electron/native/*.node"],
   "mac": {
     "target": ["dmg", "mas"],
     "icon": "assets/koda.icns",

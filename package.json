@@ -21,10 +21,14 @@
     "test:frontend": "vitest run src/ui",
     "test:all": "vitest run",
     "test:ui": "vitest --ui",
+    "bench": "npm run bench:backend && npm run bench:frontend && npm run bench:render",
+    "bench:backend": "vitest bench benchmarks/backend.bench.ts",
+    "bench:frontend": "vitest bench benchmarks/frontend.bench.ts",
+    "bench:render": "vitest bench benchmarks/render.bench.tsx",
     "lint": "eslint .",
     "preview": "vite preview",
     "transpile:electron": "tsc -p ./src/electron/tsconfig.json",
-    "build-code": "npm run transpile:electron && npm run build:react",
+    "build-code": "npm run build:native && npm run transpile:electron && npm run build:react",
     "build": "npm run build:app && npm run install:mac",
     "build:app": "npm run build-code && CSC_IDENTITY_AUTO_DISCOVERY=false ELECTRON_BUILDER_ASAR=false electron-builder --mac --arm64 --dir --config.mac.target=dir --config.npmRebuild=false && npm run sign:mac",
     "sign:mac": "bash scripts/sign-mac.sh",
@@ -35,7 +39,9 @@
     "build-icon": "node scripts/build-icon.mjs",
     "build-mas": "npm run build-code && electron-builder --mac mas",
     "upload-mas": "xcrun altool --upload-app --type osx --file \"dist/mas/Koda.pkg\" --bundle-id com.ertucode.koda",
-    "fix:sqlite3": "npx electron-rebuild -f -w better-sqlite3"
+    "fix:sqlite3": "npx electron-rebuild -f -w better-sqlite3",
+    "build:native": "node scripts/build-native-addon.mjs",
+    "prebench:backend": "npm run build:native"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
