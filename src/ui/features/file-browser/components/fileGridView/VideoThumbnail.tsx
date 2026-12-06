@@ -35,6 +35,7 @@ export function VideoThumbnail({
           src={data}
           alt={item.name}
           className="w-full h-full object-cover"
+          decoding="async"
         />
       )}
     </div>

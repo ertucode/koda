@@ -70,9 +70,58 @@ clone, so caching does not accidentally make a benchmark look fast.
 
 ### `render.bench.tsx` (happy-dom)
 
-Mounts the real `FileBrowserTable` with `N` rows and unmounts it. This measures
-the list rendering path (no virtualization today). happy-dom is not a real
-browser, so absolute numbers will differ, but the growth per row is comparable.
+Mounts the real `FileBrowserTable` with `N` rows in both list and grid view.
+Both are windowed, so only visible rows plus overscan are mounted regardless of
+`N`; mount time should stay roughly constant. happy-dom has no layout, so the
+benchmark gives the scroll container a 1200×800 viewport and a large
+`scrollHeight`; without that the virtualizers would render only their fallback
+window. Separate benchmarks shift the visible list/grid window to measure the
+per-scroll update and move the cursor one item at a time to measure selection
+updates. The real PDF thumbnail and image-thumbnail IPC are mocked because
+happy-dom cannot run them. happy-dom is not a real browser, so absolute numbers
+will differ, but the scaling is comparable.
+
+## Client-side windowing
+
+The list view is virtualized with fixed 25.5px rows. `useVirtualRows` tracks the
+scroll container and returns the visible range plus overscan; top and bottom
+spacer rows keep the real scrollbar height. `useTable` only builds cell React
+elements for that range, while the full `filteredDirectoryData` array stays
+available for selection, context menus, Vim and keyboard handling.
+
+The grid view uses the same idea with `useVirtualGrid`. It measures the content
+width to match CSS `repeat(auto-fill, minmax(200px, 1fr))`, windows whole grid
+rows, and puts spacer divs above/below the mounted rows. Offscreen thumbnails
+are no longer mounted or loaded. The thumbnail subtree is memoized so cursor
+moves only repaint the old/new cards, and PDF/spreadsheet previews wait until
+the item is actually visible instead of loading in the overscan rows.
+
+Things that used to assume every item was in the DOM now have geometry paths:
+
+- Drag-to-select and empty-space clicks compute the item index from the mouse
+  position, row height and (for grid) column width instead of scanning mounted
+  `[data-list-item]` nodes.
+- `scrollRowIntoViewIfNeeded` scrolls by index instead of looking up an element.
+- `TableItemFinder` finds mounted items by `data-index`; the cursor item is
+  always kept in the mounted window by the scroll helper.
+- Grid keyboard navigation and rectangular drag selection read the column count
+  from `data-grid-columns`, so they do not depend on mounted items.
+
+Zebra striping is driven by `data-zebra` rather than `nth-child`, because spacer
+rows would otherwise flip the parity.
+
+## Image thumbnails
+
+Grid image cards no longer load full-resolution files in the renderer. The main
+process generates a ~400px preview with `nativeImage.createThumbnailFromPath`
+(QuickLook on macOS), and the renderer caches it in IndexedDB by path and
+modified timestamp. Previews are only requested for cards that actually become
+visible, so scrolling or holding an arrow key through a photo folder does not
+decode full phone photos on the UI thread.
+
+The full-size preview pane is also debounced (~120ms) and keyed by the file's
+mtime rather than the current time, so rapidly changing selection only loads
+the final photo instead of every photo the cursor passes.
 
 ## Native addon
 
@@ -115,16 +164,31 @@ Current numbers. Treat them as a relative baseline, not as absolute targets.
 | Frontend open folder, mocked IPC (10k) | ~2–5 ms | ~2–5 ms |
 | Frontend delete optimistic update (10k) | ~1.0 ms | ~1.0 ms |
 | Frontend focus equality check (10k) | ~0.9 ms | ~0.9 ms |
-| Render table mount+unmount (1k rows) | ~295 ms | ~295 ms |
-| Render table mount+unmount (5k rows) | ~1,450 ms | ~1,450 ms |
-| Render table mount+unmount (10k rows) | ~2,940 ms | ~2,940 ms |
+| Render list mount+unmount (1k rows) | ~25–30 ms | ~25–30 ms |
+| Render list mount+unmount (5k rows) | ~18–25 ms | ~18–25 ms |
+| Render list mount+unmount (10k rows) | ~16–20 ms | ~16–20 ms |
+| Render list window shift (10k rows) | ~5 ms | ~5 ms |
+| Render grid mount+unmount (1k rows) | ~5–6 ms | ~5–6 ms |
+| Render grid mount+unmount (5k rows) | ~5–7 ms | ~5–7 ms |
+| Render grid mount+unmount (10k rows) | ~5–8 ms | ~5–8 ms |
+| Render grid window shift (10k rows) | ~1–2 ms | ~1–2 ms |
+| Render list cursor move (10k rows) | ~0.3 ms | ~0.3 ms |
+| Render grid cursor move (10k rows) | ~0.25 ms | ~0.25 ms |
 
 Takeaways:
 
 - The native listing is ~5.5× faster than the JS listing. The remaining JS time
   is mostly building the 10k item objects, not reading metadata.
 - Native flat arrays are ~5 ms for 10k entries. The JS build adds ~4.4 ms.
-- Renderer data derivation is cheap; mounting thousands of rows is not. After
-  the backend work, rendering is the remaining large-folder bottleneck.
-- Delete itself is cheap. The refresh that follows is what feels slow, and the
-  native refresh cuts the backend half from ~54 ms to ~10 ms.
+- Renderer data derivation is cheap, and both list and grid mounting are now
+  flat: only the visible window (~45–60 list rows, or enough grid rows to fill
+  the viewport) is mounted no matter how many entries the folder has. The
+  differences between the 1k/5k/10k numbers are sampling noise.
+- Grid mounts are cheaper than list mounts in this benchmark because the grid
+  window contains fewer React components per entry; real thumbnails add async
+  work, but only for visible items now.
+- Moving the cursor only re-renders the old/new cursor item (plus newly mounted
+  rows when scrolling), and the grid thumbnail subtree is memoized. Selection
+  updates are well under a millisecond in both views.
+- Delete itself is cheap. The refresh that follows now only renders the visible
+  window, and the native refresh cuts the backend half from ~54 ms to ~10 ms.

@@ -25,6 +25,7 @@ import { searchStringRecursively } from './utils/search-string-recursively.js'
 import { replaceStringInFile, replaceStringInMultipleFiles } from './utils/replace-string-in-files.js'
 import { getDirectorySizes } from './utils/get-directory-size.js'
 import { generateVideoThumbnail } from './utils/generate-video-thumbnail.js'
+import { generateImageThumbnail } from './utils/generate-image-thumbnail.js'
 import { generateAppIcon } from './utils/generate-app-icon.js'
 import { xlsxWorkerPool } from './utils/xlsx-worker-pool.js'
 import { TaskManager } from './TaskManager.js'
@@ -249,6 +250,7 @@ app.on('ready', () => {
     getDirectorySizes(parentPath, specificDirName, knownSizes)
   )
   ipcHandle('generateVideoThumbnail', filePath => generateVideoThumbnail(filePath))
+  ipcHandle('generateImageThumbnail', filePath => generateImageThumbnail(filePath))
   ipcHandle('generateAppIcon', filePath => generateAppIcon(filePath))
   ipcHandle('installApp', request => installApp(request.appPath, request.target))
   ipcHandle('getAudioMetadata', filePath => getAudioMetadata(filePath))

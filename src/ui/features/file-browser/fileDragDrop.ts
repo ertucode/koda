@@ -8,6 +8,7 @@ import { DerivedDirectoryItem, DirectoryId, DirectoryType, RealDirectoryItem } f
 import { useSelector } from '@xstate/store/react'
 import { captureDivAsBase64 } from '@/lib/functions/captureDiv'
 import { PathHelpers } from '@common/PathHelpers'
+import { findGridIndexAtPosition } from '@/lib/libs/table/gridGeometry'
 
 // Type for drag items (shared with components)
 export type DragItem = {
@@ -239,14 +240,43 @@ const handleGlobalMouseUp = () => {
 }
 
 // Find the row index at a given Y position within the container
-export const findRowIndexAtPosition = (container: HTMLElement, mouseY: number, directoryId: DirectoryId): number | null => {
+export const findRowIndexAtPosition = (
+  container: HTMLElement,
+  position: { x: number; y: number },
+  directoryId: DirectoryId
+): number | null => {
   const listElement =
     container.getAttribute('data-list-id') === directoryId
       ? container
       : container.querySelector(`[data-list-id="${directoryId}"]`)
   if (!listElement) return null
 
-  const items = listElement.querySelectorAll('[data-list-item]')
+  const element = listElement as HTMLElement
+  const gridColumns = Number(element.dataset.gridColumns)
+  if (gridColumns > 0) {
+    return findGridIndexAtPosition({
+      container: element,
+      clientX: position.x,
+      clientY: position.y,
+      columns: gridColumns,
+      count: Number(element.dataset.gridCount),
+      itemHeight: Number(element.dataset.gridItemHeight),
+      gap: Number(element.dataset.gridGap),
+      padding: Number(element.dataset.gridPadding),
+    })
+  }
+
+  const mouseY = position.y
+  const rowHeight = Number(element.dataset.virtualRowHeight)
+  if (rowHeight > 0) {
+    const count = Number(element.dataset.rowCount)
+    if (!(count > 0)) return null
+    const rect = element.getBoundingClientRect()
+    const idx = Math.floor((mouseY - rect.top) / rowHeight)
+    return Math.max(0, Math.min(count - 1, idx))
+  }
+
+  const items = element.querySelectorAll('[data-list-item]')
   if (items.length === 0) return null
 
   const containerRect = container.getBoundingClientRect()
@@ -302,17 +332,17 @@ export const findRowIndexAtPosition = (container: HTMLElement, mouseY: number, d
 
 // Update selection based on current mouse position (called during drag and scroll)
 const updateSelectionFromMousePosition = () => {
-  const { container, lastMouseY } = autoScrollState
+  const { container, lastMouseX, lastMouseY } = autoScrollState
   if (!container) return
 
   const dragState = fileDragDropStore.getSnapshot()
   if (!dragState.context.isDragToSelect || !dragState.context.dragToSelectDirectoryId || !dragState.context.dragToSelectStartPosition) return
 
   const directoryId = dragState.context.dragToSelectDirectoryId
-  const startIdx = findRowIndexAtPosition(container, dragState.context.dragToSelectStartPosition.y, directoryId)
+  const startIdx = findRowIndexAtPosition(container, dragState.context.dragToSelectStartPosition, directoryId)
   if (startIdx === null) return
 
-  const currentIdx = findRowIndexAtPosition(container, lastMouseY, directoryId)
+  const currentIdx = findRowIndexAtPosition(container, { x: lastMouseX, y: lastMouseY }, directoryId)
   if (currentIdx === null) return
 
   const state = directoryStore.getSnapshot()

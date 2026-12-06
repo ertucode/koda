@@ -175,31 +175,10 @@ export const directorySelection = {
       const context = getActiveDirectory(directoryStore.getSnapshot().context, undefined)
       if (context.viewMode !== 'grid') return 1
 
-      const gridContainer = document.querySelector(`[data-list-id="${context.directoryId}"] > div`) as HTMLElement
+      const gridContainer = document.querySelector(`[data-list-id="${context.directoryId}"]`) as HTMLElement | null
       if (!gridContainer) return 1
 
-      const gridItems = gridContainer.querySelectorAll('[data-list-item]')
-      if (gridItems.length < 2) return 1
-
-      const firstItem = gridItems[0] as HTMLElement
-      const secondItem = gridItems[1] as HTMLElement
-      const firstRect = firstItem.getBoundingClientRect()
-      const secondRect = secondItem.getBoundingClientRect()
-
-      if (Math.abs(firstRect.top - secondRect.top) < 10) {
-        let cols = 1
-        for (let i = 1; i < gridItems.length; i++) {
-          const itemRect = (gridItems[i] as HTMLElement).getBoundingClientRect()
-          if (Math.abs(itemRect.top - firstRect.top) < 10) {
-            cols++
-          } else {
-            break
-          }
-        }
-        return cols
-      }
-
-      return 1
+      return Math.max(1, Number(gridContainer.dataset.gridColumns ?? 1))
     }
 
     const THROTTLE_DELAY = 0

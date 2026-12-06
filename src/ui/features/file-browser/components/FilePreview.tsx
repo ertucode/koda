@@ -1,13 +1,14 @@
 import { getWindowElectron, homeDirectory } from '@/getWindowElectron'
 import { useShortcuts } from '@/lib/hooks/useShortcuts'
 import { PreviewHelpers } from '@/preview/PreviewHelpers'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 type FilePreviewProps = {
   filePath: string | null
   isFile: boolean
   fileSize: number | null | undefined
   fileExt: string | null | undefined
+  modifiedTimestamp?: number | null
   isResizing?: boolean
 }
 
@@ -28,7 +29,14 @@ declare global {
   }
 }
 
-export function FilePreview({ filePath, isFile, fileSize, fileExt, isResizing = false }: FilePreviewProps) {
+export function FilePreview({
+  filePath,
+  isFile,
+  fileSize,
+  fileExt,
+  modifiedTimestamp,
+  isResizing = false,
+}: FilePreviewProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const webviewRef = useRef<any>(null)
   const [isWebviewReady, setIsWebviewReady] = useState(false)
@@ -60,29 +68,35 @@ export function FilePreview({ filePath, isFile, fileSize, fileExt, isResizing = 
     }
   }, [preloadPath]) // Re-run when preloadPath changes (webview mounts)
 
-  function sendMessage<T extends PreviewHelpers.Messages['type']>(
-    message: T,
-    data: Extract<PreviewHelpers.Messages, { type: T }>['data']
-  ) {
-    const webview = webviewRef.current
-    if (!webview || !isWebviewReady) return
+  const sendMessage = useCallback(
+    (message: PreviewHelpers.Messages['type'], data: unknown) => {
+      const webview = webviewRef.current
+      if (!webview || !isWebviewReady) return
 
-    webview.send('message-to-preview', { type: message, payload: data })
-  }
+      webview.send('message-to-preview', { type: message, payload: data })
+    },
+    [isWebviewReady]
+  )
 
-  // Send file data to webview when it changes or webview becomes ready
+  // Send file data to webview when it changes or webview becomes ready.
+  // Debounced so holding an arrow key does not load every full-size photo;
+  // the timestamp is the file's mtime so revisiting a file can use the cache.
   useEffect(() => {
     if (!filePath) return
 
-    sendMessage('preview-file', {
-      filePath,
-      isFile,
-      fileSize: fileSize ?? null,
-      fileExt: fileExt ?? null,
-      homePath: homeDirectory,
-      timestamp: Date.now(),
-    })
-  }, [filePath, isFile, fileSize, fileExt, isWebviewReady])
+    const timeout = window.setTimeout(() => {
+      sendMessage('preview-file', {
+        filePath,
+        isFile,
+        fileSize: fileSize ?? null,
+        fileExt: fileExt ?? null,
+        homePath: homeDirectory,
+        timestamp: modifiedTimestamp ?? Date.now(),
+      })
+    }, 120)
+
+    return () => window.clearTimeout(timeout)
+  }, [filePath, isFile, fileSize, fileExt, isWebviewReady, modifiedTimestamp, sendMessage])
 
   useShortcuts([
     {

@@ -59,6 +59,7 @@ electron.contextBridge.exposeInMainWorld('electron', {
   getDirectorySizes: (parentPath: string, specificDirName, knownSizes) =>
     ipcInvoke('getDirectorySizes', { parentPath, specificDirName, knownSizes }),
   generateVideoThumbnail: (filePath: string) => ipcInvoke('generateVideoThumbnail', filePath),
+  generateImageThumbnail: (filePath: string) => ipcInvoke('generateImageThumbnail', filePath),
   generateAppIcon: (filePath: string) => ipcInvoke('generateAppIcon', filePath),
   installApp: (appPath: string, target: InstallAppTarget) => ipcInvoke('installApp', { appPath, target }),
   batchRenameFiles: (

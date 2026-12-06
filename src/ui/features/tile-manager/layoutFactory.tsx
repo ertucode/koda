@@ -74,6 +74,7 @@ function FileBrowserFilePreview() {
       isFile={selectedItem?.type === 'file'}
       fileSize={selectedItem?.size}
       fileExt={selectedItem?.type === 'file' ? selectedItem.ext : null}
+      modifiedTimestamp={selectedItem?.modifiedTimestamp}
       isResizing={false}
     />
   )

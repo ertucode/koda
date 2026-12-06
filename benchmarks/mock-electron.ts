@@ -32,6 +32,8 @@ export const fakeElectronApi = {
     // Fresh objects, like the structured clone IPC performs.
     return { success: true as const, data: items.map(item => ({ ...item })) }
   },
+  generateImageThumbnail: async () =>
+    'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
   deleteFiles: async () => {
     fakeElectronState.deleteCalls += 1
     fakeElectronState.resolveDelete?.()

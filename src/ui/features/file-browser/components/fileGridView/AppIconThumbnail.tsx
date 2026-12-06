@@ -25,7 +25,7 @@ export function AppIconThumbnail({
   return (
     <div ref={ref} className="w-full h-full flex items-center justify-center">
       {data && !error ? (
-        <img src={data} alt={item.name} className="w-16 h-16 object-contain" />
+        <img src={data} alt={item.name} className="w-16 h-16 object-contain" decoding="async" />
       ) : null}
     </div>
   );

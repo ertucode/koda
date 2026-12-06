@@ -2,7 +2,9 @@ import { ChevronDownIcon, ChevronUpIcon, Loader2Icon, RefreshCwIcon, Settings2Ic
 import { ContextMenu, useContextMenu } from '../../lib/components/context-menu'
 import { clsx } from '../../lib/functions/clsx'
 import { useTable } from '../../lib/libs/table/useTable'
-import { memo, useEffect, useMemo } from 'react'
+import { useVirtualRows } from '../../lib/libs/table/useVirtualRows'
+import { memo, useEffect, useMemo, useRef } from 'react'
+import { TABLE_HEADER_HEIGHT, TABLE_ROW_HEIGHT, TABLE_VIRTUAL_OVERSCAN } from './config/tableLayout'
 import { useSelector } from '@xstate/store/react'
 import {
   directoryHelpers,
@@ -36,6 +38,8 @@ import { getInsertBuffer } from './directoryStore/directoryPureHelpers'
 import { VimFuzzyHighlight } from './vim/VimFuzzyHighlight'
 import { useClipboardState } from './useClipboardState'
 
+const EMPTY_RANGE = { start: 0, end: 0 }
+
 export type TableContextMenuProps<T> = {
   item: T
   close: () => void
@@ -46,6 +50,16 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
   const context = useDirectoryContext()
   const directoryId = context.directoryId
   const filteredDirectoryData = directoryDerivedStores.get(context.directoryId)!.useFilteredDirectoryData()
+  const viewMode = useSelector(directoryStore, selectViewMode(directoryId))
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const virtualRange = useVirtualRows({
+    count: filteredDirectoryData.length,
+    rowHeight: TABLE_ROW_HEIGHT,
+    headerHeight: TABLE_HEADER_HEIGHT,
+    overscan: TABLE_VIRTUAL_OVERSCAN,
+    enabled: viewMode === 'list',
+    scrollRef: scrollContainerRef,
+  })
   const directoryType = useSelector(directoryStore, d => d.context.directoriesById[directoryId].directory.type)
 
   const fileTags = useSelector(tagsStore, selectFileTags)
@@ -112,6 +126,7 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
   const table = useTable({
     columns,
     data: filteredDirectoryData,
+    range: viewMode === 'list' ? virtualRange : EMPTY_RANGE,
   })
   const minimumTableWidth = table.headers.reduce((width, header) => width + (header.size ?? header.minSize ?? 0), 0)
   const contextMenu = useContextMenu<{ item: DerivedDirectoryItem; index: number } | undefined>()
@@ -123,8 +138,6 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
   }, [directoryId, contextMenu])
 
   const headerContextMenu = useContextMenu<null>()
-
-  const viewMode = useSelector(directoryStore, selectViewMode(directoryId))
 
   const error = useSelector(directoryStore, selectError(directoryId))
 
@@ -141,6 +154,9 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
       </>
     )
   }
+
+  const topPad = table.start * TABLE_ROW_HEIGHT
+  const bottomPad = Math.max(0, (table.data.length - table.end) * TABLE_ROW_HEIGHT)
 
   return (
     <>
@@ -160,6 +176,7 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
       )}
 
       <div
+        ref={scrollContainerRef}
         className={clsx('relative h-full w-full min-h-0 overflow-auto rounded-none border-none')}
         data-scroll-container
         {...fileBrowserListContainerProps({
@@ -173,7 +190,7 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
         <VimFuzzyHighlight />
         <LoadingOverlay />
         <table
-          className="w-full table table-zebra table-xs rounded-none overflow-hidden table-fixed"
+          className="w-full table table-virtual-zebra table-xs rounded-none overflow-hidden table-fixed"
           style={{ minWidth: minimumTableWidth }}
         >
           <thead>
@@ -246,8 +263,17 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
               })}
             </tr>
           </thead>
-          <tbody data-list-id={context.directoryId} tabIndex={0} className="focus-visible:outline-none">
-            {table.rows.map((row, idx) => {
+          <tbody
+            data-list-id={context.directoryId}
+            data-virtual-row-height={TABLE_ROW_HEIGHT}
+            data-header-height={TABLE_HEADER_HEIGHT}
+            data-row-count={table.data.length}
+            tabIndex={0}
+            className="focus-visible:outline-none"
+          >
+            {topPad > 0 && <VirtualSpacer height={topPad} columns={columns.length} />}
+            {table.rows.map((row, localIdx) => {
+              const idx = table.start + localIdx
               return (
                 <TableRow
                   key={row.id}
@@ -259,12 +285,21 @@ export const FileBrowserTable = memo(function FileBrowserTable() {
                 />
               )
             })}
+            {bottomPad > 0 && <VirtualSpacer height={bottomPad} columns={columns.length} />}
           </tbody>
         </table>
       </div>
     </>
   )
 })
+
+function VirtualSpacer({ height, columns }: { height: number; columns: number }) {
+  return (
+    <tr aria-hidden="true" style={{ height }}>
+      <td colSpan={columns} style={{ padding: 0, border: 0 }} />
+    </tr>
+  )
+}
 
 type TableRowProps = {
   row: {
@@ -299,13 +334,15 @@ const TableRow = memo(function TableRow({ row, index, directoryId, item, onConte
       key={row.id}
       className={clsx(
         isSelected && 'bg-base-content/10 row-selected',
-        isDragOverThisRow && 'bg-primary/20 ring-1 ring-primary ring-inset',
-        isCursor && 'bg-primary/30',
+        isDragOverThisRow && 'bg-primary/20 ring-1 ring-primary ring-inset row-drag-over',
+        isCursor && 'bg-primary/30 row-cursor',
         clipboardState?.isCut && 'opacity-50',
         clipboardState && !clipboardState.isCut && 'ring-1 ring-inset ring-info/50',
         'select-none'
       )}
-      style={{ height: 25.5 }}
+      style={{ height: TABLE_ROW_HEIGHT }}
+      data-index={index}
+      data-zebra={index % 2 === 1}
       data-list-item
       {...rowProps}
     >

@@ -1,5 +1,6 @@
 import { DerivedDirectoryItem, DirectoryId, DirectoryInfo } from './directoryStore/DirectoryBase'
 import { fileDragDropHandlers } from './fileDragDrop'
+import { findGridIndexAtPosition } from '@/lib/libs/table/gridGeometry'
 
 // Find the closest row index based on mouse position
 function findClosestRowIndex(e: React.MouseEvent, directoryId: DirectoryId): number | null {
@@ -11,7 +12,31 @@ function findClosestRowIndex(e: React.MouseEvent, directoryId: DirectoryId): num
       : container.querySelector(`[data-list-id="${directoryId}"]`)
   if (!listElement) return null
 
-  const items = listElement.querySelectorAll('[data-list-item]')
+  const element = listElement as HTMLElement
+  const gridColumns = Number(element.dataset.gridColumns)
+  if (gridColumns > 0) {
+    return findGridIndexAtPosition({
+      container: element,
+      clientX: e.clientX,
+      clientY: e.clientY,
+      columns: gridColumns,
+      count: Number(element.dataset.gridCount),
+      itemHeight: Number(element.dataset.gridItemHeight),
+      gap: Number(element.dataset.gridGap),
+      padding: Number(element.dataset.gridPadding),
+    })
+  }
+
+  const rowHeight = Number(element.dataset.virtualRowHeight)
+  if (rowHeight > 0) {
+    const count = Number(element.dataset.rowCount)
+    if (!(count > 0)) return null
+    const rect = element.getBoundingClientRect()
+    const idx = Math.floor((e.clientY - rect.top) / rowHeight)
+    return Math.max(0, Math.min(count - 1, idx))
+  }
+
+  const items = element.querySelectorAll('[data-list-item]')
   if (items.length === 0) return null
 
   const mouseY = e.clientY

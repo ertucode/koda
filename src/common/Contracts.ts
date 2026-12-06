@@ -180,6 +180,7 @@ export type EventResponseMapping = {
   readArchiveContents: Promise<GenericResult<ArchiveEntry[]>>
   getDirectorySizes: Promise<Record<string, number>>
   generateVideoThumbnail: Promise<string>
+  generateImageThumbnail: Promise<string>
   generateAppIcon: Promise<string>
   installApp: Promise<GenericResult<InstallAppResult>>
   getAudioMetadata: Promise<AudioMetadata | { error: string }>
@@ -325,6 +326,7 @@ export type EventRequestMapping = {
     knownSizes?: { name: string; modifiedTimestamp: number; size: number }[]
   }
   generateVideoThumbnail: string
+  generateImageThumbnail: string
   generateAppIcon: string
   installApp: { appPath: string; target: InstallAppTarget }
   getAudioMetadata: string
@@ -441,6 +443,7 @@ export type WindowElectron = {
     knownSizes?: { name: string; modifiedTimestamp: number; size: number }[]
   ) => Promise<Record<string, number>>
   generateVideoThumbnail: (filePath: string) => Promise<string>
+  generateImageThumbnail: (filePath: string) => Promise<string>
   generateAppIcon: (filePath: string) => Promise<string>
   installApp: (appPath: string, target: InstallAppTarget) => Promise<GenericResult<InstallAppResult>>
   getAudioMetadata: (filePath: string) => Promise<AudioMetadata | { error: string }>

@@ -1,3 +1,5 @@
+import { TABLE_HEADER_HEIGHT, TABLE_NAME_START, TABLE_ROW_HEIGHT } from '../config/tableLayout'
+
 export function VimHighlight({
   line,
   until,
@@ -9,9 +11,9 @@ export function VimHighlight({
     <div
       className="absolute z-10 whitespace-pre flex items-center select-none"
       style={{
-        top: HEADER + line * ROW_HEIGHT,
-        left: NAME_START,
-        height: ROW_HEIGHT,
+        top: TABLE_HEADER_HEIGHT + line * TABLE_ROW_HEIGHT,
+        left: TABLE_NAME_START,
+        height: TABLE_ROW_HEIGHT,
         fontSize: fontsize,
       }}
       {...props}
@@ -23,7 +25,3 @@ export function VimHighlight({
 }
 
 const fontsize = `0.6875rem`
-
-const HEADER = 30
-const ROW_HEIGHT = 25.5
-const NAME_START = 31.6

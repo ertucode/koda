@@ -51,7 +51,11 @@ export function fileBrowserListItemProps({
       if (dragState.context.isDragToSelect && dragState.context.dragToSelectDirectoryId === directoryId && dragState.context.dragToSelectStartPosition) {
         const scrollContainer = document.querySelector('[data-scroll-container]') as HTMLElement | null
         if (!scrollContainer) return
-        const startIdx = findRowIndexAtPosition(scrollContainer, dragState.context.dragToSelectStartPosition.y, directoryId)
+        const startIdx = findRowIndexAtPosition(
+          scrollContainer,
+          dragState.context.dragToSelectStartPosition,
+          directoryId
+        )
         if (startIdx === null) return
         const currentIdx = index
 
@@ -67,56 +71,31 @@ export function fileBrowserListItemProps({
 
         // If metaKey is pressed, use linear selection regardless of view mode
         if (viewMode === 'grid' && !withMetaKey) {
-          // In grid mode, select items in a rectangular area
-          // First, calculate columns per row
-          const gridContainer = document.querySelector(`[data-list-id="${directoryId}"] > div`) as HTMLElement
+          // In grid mode, select items in a rectangular area. The grid's
+          // columns come from the virtualizer so this also works when only the
+          // visible rows are mounted.
+          const container = document.querySelector(`[data-list-id="${directoryId}"]`) as HTMLElement | null
+          const cols = Math.max(1, Number(container?.dataset.gridColumns ?? 1))
 
-          if (gridContainer) {
-            const gridItems = gridContainer.querySelectorAll('[data-list-item]')
-            let cols = 1
+          // Calculate row and column for start and current
+          const startRow = Math.floor(startIdx / cols)
+          const startCol = startIdx % cols
+          const currentRow = Math.floor(currentIdx / cols)
+          const currentCol = currentIdx % cols
 
-            if (gridItems.length >= 2) {
-              const firstRect = (gridItems[0] as HTMLElement).getBoundingClientRect()
-              const secondRect = (gridItems[1] as HTMLElement).getBoundingClientRect()
+          const minRow = Math.min(startRow, currentRow)
+          const maxRow = Math.max(startRow, currentRow)
+          const minCol = Math.min(startCol, currentCol)
+          const maxCol = Math.max(startCol, currentCol)
 
-              // If second item is on same row, count columns
-              if (Math.abs(firstRect.top - secondRect.top) < 10) {
-                for (let i = 1; i < gridItems.length; i++) {
-                  const itemRect = (gridItems[i] as HTMLElement).getBoundingClientRect()
-                  if (Math.abs(itemRect.top - firstRect.top) < 10) {
-                    cols++
-                  } else {
-                    break
-                  }
-                }
+          // Select all items in the rectangular area
+          const totalItems = directory.directoryData.length
+          for (let row = minRow; row <= maxRow; row++) {
+            for (let col = minCol; col <= maxCol; col++) {
+              const idx = row * cols + col
+              if (idx < totalItems) {
+                newIndexes.add(idx)
               }
-            }
-
-            // Calculate row and column for start and current
-            const startRow = Math.floor(startIdx / cols)
-            const startCol = startIdx % cols
-            const currentRow = Math.floor(currentIdx / cols)
-            const currentCol = currentIdx % cols
-
-            const minRow = Math.min(startRow, currentRow)
-            const maxRow = Math.max(startRow, currentRow)
-            const minCol = Math.min(startCol, currentCol)
-            const maxCol = Math.max(startCol, currentCol)
-
-            // Select all items in the rectangular area
-            const totalItems = directory.directoryData.length
-            for (let row = minRow; row <= maxRow; row++) {
-              for (let col = minCol; col <= maxCol; col++) {
-                const idx = row * cols + col
-                if (idx < totalItems) {
-                  newIndexes.add(idx)
-                }
-              }
-            }
-          } else {
-            // Fallback to linear selection if grid container not found
-            for (let i = minIdx; i <= maxIdx; i++) {
-              newIndexes.add(i)
             }
           }
         } else {

@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 import { useSelector } from '@xstate/store/react'
 import { GetFilesAndFoldersInDirectoryItem } from '@common/Contracts'
 import { useDirectoryContext } from '@/features/file-browser/DirectoryContext'
@@ -20,6 +20,14 @@ import { fileBrowserListContainerProps } from '../../fileBrowserListContainerPro
 import { VideoThumbnail } from './VideoThumbnail'
 import { AppIconThumbnail } from './AppIconThumbnail'
 import { useClipboardState } from '../../useClipboardState'
+import { useVirtualGrid } from '@/lib/libs/table/useVirtualGrid'
+import {
+  GRID_GAP,
+  GRID_ITEM_HEIGHT,
+  GRID_MIN_ITEM_WIDTH,
+  GRID_PADDING,
+  GRID_VIRTUAL_OVERSCAN_ROWS,
+} from '../../config/gridLayout'
 
 /*
  * SIMPLIFICATIONS:
@@ -55,6 +63,7 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
         clipboardState?.isCut && 'opacity-50',
         clipboardState && !clipboardState.isCut && 'ring-2 ring-info/50'
       )}
+      data-index={index}
       data-list-item
       {...fileBrowserListItemProps({
         item,
@@ -78,7 +87,18 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
   )
 })
 
-function FileThumbnail({ item, fullPath }: { item: GetFilesAndFoldersInDirectoryItem; fullPath: string }) {
+/**
+ * Keep the thumbnail subtree stable when only the row's selection/cursor state
+ * changes. Without this, moving the cursor across a grid re-renders the image,
+ * video, PDF iframe or spreadsheet preview for every item it passes.
+ */
+const FileThumbnail = memo(function FileThumbnail({
+  item,
+  fullPath,
+}: {
+  item: GetFilesAndFoldersInDirectoryItem
+  fullPath: string
+}) {
   if (item.type === 'dir') {
     const isApp = item.name.endsWith('.app')
 
@@ -110,7 +130,7 @@ function FileThumbnail({ item, fullPath }: { item: GetFilesAndFoldersInDirectory
   }
 
   return <BaseThumbnail item={item} fullPath={fullPath} />
-}
+})
 
 export const FileGridView = memo(function FileGridView() {
   const context = useDirectoryContext()
@@ -125,9 +145,30 @@ export const FileGridView = memo(function FileGridView() {
 
   const isDragOver = useSelector(fileDragDropStore, s => s.context.dragOverDirectoryId === directoryId)
 
+  const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const grid = useVirtualGrid({
+    count: filteredDirectoryData.length,
+    minItemWidth: GRID_MIN_ITEM_WIDTH,
+    itemHeight: GRID_ITEM_HEIGHT,
+    gap: GRID_GAP,
+    padding: GRID_PADDING,
+    overscanRows: GRID_VIRTUAL_OVERSCAN_ROWS,
+    enabled: directory != null,
+    scrollRef: scrollContainerRef,
+  })
+
   if (!directory) {
     return null
   }
+
+  // Whole rows only: spacer divs replace the rows outside the window so the
+  // scrollbar keeps the height of the full grid.
+  const rowHeight = GRID_ITEM_HEIGHT + GRID_GAP
+  const startIndex = grid.startRow * grid.columns
+  const endIndex = Math.min(filteredDirectoryData.length, grid.endRow * grid.columns)
+  const visibleItems = filteredDirectoryData.slice(startIndex, endIndex)
+  const topSpacer = grid.startRow * rowHeight
+  const bottomSpacer = (grid.totalRows - grid.endRow) * rowHeight
 
   return (
     <>
@@ -142,8 +183,14 @@ export const FileGridView = memo(function FileGridView() {
       )}
 
       <div
+        ref={scrollContainerRef}
         data-list-id={directoryId}
         data-scroll-container
+        data-grid-columns={grid.columns}
+        data-grid-count={filteredDirectoryData.length}
+        data-grid-item-height={GRID_ITEM_HEIGHT}
+        data-grid-gap={GRID_GAP}
+        data-grid-padding={GRID_PADDING}
         className={clsx('h-full overflow-auto p-4', isDragOver && 'ring-2 ring-primary ring-inset')}
         {...fileBrowserListContainerProps({
           directoryId,
@@ -152,8 +199,9 @@ export const FileGridView = memo(function FileGridView() {
           data: filteredDirectoryData,
         })}
       >
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-          {filteredDirectoryData.map((item, idx) => (
+        {topSpacer > 0 && <div aria-hidden="true" style={{ height: topSpacer }} />}
+        <div data-grid className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
+          {visibleItems.map((item, localIdx) => (
             <GridItem
               key={
                 item.type === 'real'
@@ -161,12 +209,13 @@ export const FileGridView = memo(function FileGridView() {
                   : `str:${item.id}`
               }
               item={item as RealDirectoryItem} // Grid view can't have vim item
-              index={idx}
+              index={startIndex + localIdx}
               directoryId={directoryId}
               onContextMenu={contextMenu.onRightClick}
             />
           ))}
         </div>
+        {bottomSpacer > 0 && <div aria-hidden="true" style={{ height: bottomSpacer }} />}
       </div>
     </>
   )

@@ -7,7 +7,12 @@ export namespace TableItemFinder {
     const tbody = findContainer(directoryId)
     if (!tbody) return
 
-    const row = tbody.querySelector(`[${ItemAttr}]:nth-child(${index + 1})`) as HTMLElement | null
+    // Virtualized lists/grids only mount the visible window, and spacer rows
+    // break nth-child indexing. Items carry their own data index instead.
+    const virtual = tbody.dataset.virtualRowHeight != null || tbody.dataset.gridColumns != null
+    const row = tbody.querySelector(
+      virtual ? `[${ItemAttr}][data-index="${index}"]` : `[${ItemAttr}]:nth-child(${index + 1})`
+    ) as HTMLElement | null
 
     if (!row) {
       console.warn(`Row at index ${index} not found in table "${directoryId}"`)

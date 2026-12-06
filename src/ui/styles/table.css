@@ -67,6 +67,19 @@
   }
 }
 
+/*
+ * Virtualized rows carry their own stripe flag because spacer rows break the
+ * nth-child parity that `.table-zebra` relies on. Selection/cursor/drag states
+ * win over the stripe.
+ */
+.table-virtual-zebra {
+  @layer daisyui.l1 {
+    tbody tr[data-zebra='true']:not(.row-selected):not(.row-cursor):not(.row-drag-over) {
+      @apply bg-base-200;
+    }
+  }
+}
+
 .table-xs {
   @layer daisyui.l1 {
     :not(thead, tfoot) tr {
