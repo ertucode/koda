@@ -119,9 +119,9 @@ modified timestamp. Previews are only requested for cards that actually become
 visible, so scrolling or holding an arrow key through a photo folder does not
 decode full phone photos on the UI thread.
 
-The full-size preview pane is also debounced (~120ms) and keyed by the file's
-mtime rather than the current time, so rapidly changing selection only loads
-the final photo instead of every photo the cursor passes.
+The full-size preview pane updates immediately when the selection changes, and
+its cache key is the file's mtime rather than the current time, so revisiting a
+file reuses the cached preview instead of reloading it.
 
 ## Native addon
 

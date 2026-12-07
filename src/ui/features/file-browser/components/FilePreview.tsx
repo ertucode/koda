@@ -79,23 +79,18 @@ export function FilePreview({
   )
 
   // Send file data to webview when it changes or webview becomes ready.
-  // Debounced so holding an arrow key does not load every full-size photo;
-  // the timestamp is the file's mtime so revisiting a file can use the cache.
+  // The timestamp is the file's mtime so revisiting a file can use the cache.
   useEffect(() => {
     if (!filePath) return
 
-    const timeout = window.setTimeout(() => {
-      sendMessage('preview-file', {
-        filePath,
-        isFile,
-        fileSize: fileSize ?? null,
-        fileExt: fileExt ?? null,
-        homePath: homeDirectory,
-        timestamp: modifiedTimestamp ?? Date.now(),
-      })
-    }, 120)
-
-    return () => window.clearTimeout(timeout)
+    sendMessage('preview-file', {
+      filePath,
+      isFile,
+      fileSize: fileSize ?? null,
+      fileExt: fileExt ?? null,
+      homePath: homeDirectory,
+      timestamp: modifiedTimestamp ?? Date.now(),
+    })
   }, [filePath, isFile, fileSize, fileExt, isWebviewReady, modifiedTimestamp, sendMessage])
 
   useShortcuts([
