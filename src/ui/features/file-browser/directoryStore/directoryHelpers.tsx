@@ -77,7 +77,8 @@ const getFullPathForItem = (item: GetFilesAndFoldersInDirectoryItem, directoryId
 
 const goNextOrPrev = async (directoryId: DirectoryId | undefined, nextOrPrev: 'Next' | 'Prev') => {
   const context = getActiveDirectory(directoryStore.getSnapshot().context, directoryId)
-  if (!context.historyStack[`has${nextOrPrev}`]) return
+  const canGo = nextOrPrev === 'Next' ? context.historyStack.hasNext : context.historyStack.canGoPrev
+  if (!canGo) return
   directoryStore.send({ type: `historyGo${nextOrPrev}`, directoryId })
   const newContext = getActiveDirectory(directoryStore.getSnapshot().context, directoryId)
   const directoryData = await loadDirectoryInfo(newContext.directory, directoryId)

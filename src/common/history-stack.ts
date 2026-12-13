@@ -7,6 +7,11 @@ export class HistoryStack<T> {
     this.index = initialItems.length - 1
   }
 
+  /** True when there is an earlier item to go back to. */
+  get canGoPrev(): boolean {
+    return this.index > 0
+  }
+
   get hasPrev(): boolean {
     return this.index >= 0
   }
@@ -29,13 +34,13 @@ export class HistoryStack<T> {
     return this
   }
 
+  /** Steps back one item and returns the item that is now current. */
   goPrev(): T {
-    if (this.index < 0) {
+    if (!this.canGoPrev) {
       throw new Error('No previous item')
     }
-    const item = this.items[this.index]
     this.index--
-    return item
+    return this.items[this.index]
   }
 
   goPrevSafe(): T | undefined {

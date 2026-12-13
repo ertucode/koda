@@ -710,7 +710,7 @@ export const selectHasNext = (directoryId: DirectoryId | undefined) => (state: S
   getActiveDirectory(state.context, directoryId).historyStack.hasNext
 
 export const selectHasPrev = (directoryId: DirectoryId | undefined) => (state: StoreSnapshot<DirectoryContext>) =>
-  getActiveDirectory(state.context, directoryId).historyStack.hasPrev
+  getActiveDirectory(state.context, directoryId).historyStack.canGoPrev
 
 export const selectSettings = (): FileBrowserSettings => {
   return selectSettingsFromStore(fileBrowserSettingsStore.get())
