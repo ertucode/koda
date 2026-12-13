@@ -24,13 +24,15 @@ import { defaultSelection, getActiveDirectory, getFullPathForBuffer, selectBuffe
 import { errorResponseToMessage, GenericError } from '@common/GenericError'
 import { useSelector } from '@xstate/store/react'
 import { VimEngine } from '@common/VimEngine'
+import { getListingDirectoryKey, getListingDirectoryPaths, removeStaleListingPaths } from './listingDirectory'
+import { getEffectiveViewMode, resolveViewMode, getViewOverrideForMode, toggleViewOverride } from './viewMode'
 import {
-  getInitialDirectoryViewMode,
-  getListingDirectoryKey,
-  getListingDirectoryPaths,
-  getViewModeAfterNavigation,
-  removeStaleListingPaths,
-} from './listingDirectory'
+  getViewModeRuleKey,
+  getViewModeRules,
+  hasViewModeRule,
+  viewModeRulesHelpers,
+  viewModeRulesStore,
+} from '../viewModeRules'
 
 function updateDirectory(
   context: DirectoryContext,
@@ -70,7 +72,8 @@ export function createDirectoryContext(directoryId: DirectoryId, directory: Dire
     error: undefined as GenericError | undefined,
     historyStack: new HistoryStack<DirectoryInfo>([directory]),
     pendingSelection: null as string | string[] | null,
-    viewMode: getInitialDirectoryViewMode(directory),
+    viewMode: resolveViewMode(directory, getViewModeRules()).mode,
+    viewOverride: undefined,
     localSort: undefined,
   }
 }
@@ -121,6 +124,7 @@ export const directoryStore = createStore({
         pendingSelection: null as string | string[] | null,
         // View mode
         viewMode: 'list' as 'list' | 'grid',
+        viewOverride: undefined,
         // Local sort state
         localSort: undefined,
       },
@@ -203,7 +207,7 @@ export const directoryStore = createStore({
         return {
           ...d,
           directory: event.directory,
-          viewMode: getViewModeAfterNavigation(event.directory, d.viewMode),
+          viewMode: getEffectiveViewMode(event.directory, d.viewOverride, getViewModeRules()),
         }
       }),
 
@@ -227,7 +231,7 @@ export const directoryStore = createStore({
         return {
           ...d,
           directory: nextDir,
-          viewMode: getViewModeAfterNavigation(nextDir, d.viewMode),
+          viewMode: getEffectiveViewMode(nextDir, d.viewOverride, getViewModeRules()),
         }
       }),
 
@@ -241,7 +245,7 @@ export const directoryStore = createStore({
         return {
           ...d,
           directory: prevDir,
-          viewMode: getViewModeAfterNavigation(prevDir, d.viewMode),
+          viewMode: getEffectiveViewMode(prevDir, d.viewOverride, getViewModeRules()),
         }
       }),
 
@@ -348,10 +352,58 @@ export const directoryStore = createStore({
       }
     },
     toggleViewMode: (context, event: { directoryId: DirectoryId | undefined }) =>
-      updateDirectory(context, event.directoryId, d => ({
-        ...d,
-        viewMode: d.viewMode === 'list' ? 'grid' : 'list',
-      })),
+      updateDirectory(context, event.directoryId, d => {
+        const viewOverride = toggleViewOverride(d.viewOverride, d.viewMode)
+        return {
+          ...d,
+          viewOverride,
+          viewMode: getEffectiveViewMode(d.directory, viewOverride, getViewModeRules()),
+        }
+      }),
+
+    setViewMode: (context, event: { mode: DirectoryViewMode; directoryId: DirectoryId | undefined }) =>
+      updateDirectory(context, event.directoryId, d => {
+        const viewOverride = getViewOverrideForMode(d.viewOverride, event.mode, d.viewMode)
+        if (viewOverride === d.viewOverride) return d
+        return {
+          ...d,
+          viewOverride,
+          viewMode: getEffectiveViewMode(d.directory, viewOverride, getViewModeRules()),
+        }
+      }),
+
+    clearViewOverride: (context, event: { directoryId: DirectoryId | undefined }) =>
+      updateDirectory(
+        context,
+        event.directoryId,
+        d => {
+          if (!d.viewOverride) return d
+          return {
+            ...d,
+            viewOverride: undefined,
+            viewMode: getEffectiveViewMode(d.directory, undefined, getViewModeRules()),
+          }
+        },
+        d => d.viewOverride !== undefined
+      ),
+
+    /** Saved rules changed outside this tab: repaint every pane. */
+    recomputeViewModes: context => {
+      const rules = getViewModeRules()
+      let changed = false
+      const directoriesById: Record<DirectoryId, DirectoryContextDirectory> = { ...context.directoriesById }
+
+      for (const directoryId of context.directoryOrder) {
+        const d = directoriesById[directoryId]
+        if (!d) continue
+        const viewMode = getEffectiveViewMode(d.directory, d.viewOverride, rules)
+        if (viewMode === d.viewMode) continue
+        directoriesById[directoryId] = { ...d, viewMode }
+        changed = true
+      }
+
+      return changed ? { ...context, directoriesById } : context
+    },
 
     setLocalSort: (context, event: { sort: DirectoryLocalSort | undefined; directoryId: DirectoryId }) =>
       updateDirectory(context, event.directoryId, d => ({
@@ -476,7 +528,7 @@ export const directoryStore = createStore({
     initDirectories: (
       _,
       event: {
-        directories: (DirectoryInfo & { id: string; viewMode?: DirectoryViewMode })[]
+        directories: (DirectoryInfo & { id: string })[]
         activeDirectoryId: string
       }
     ) => {
@@ -494,7 +546,8 @@ export const directoryStore = createStore({
               historyStack: new HistoryStack<DirectoryInfo>([directory]),
               pendingSelection: null as string | string[] | null,
               // View mode
-              viewMode: directory.viewMode ?? getInitialDirectoryViewMode(directory),
+              viewMode: resolveViewMode(directory, getViewModeRules()).mode,
+              viewOverride: undefined,
               // Local sort state
               localSort: undefined,
             }
@@ -614,6 +667,34 @@ export const loadDirectoryInfo = async (info: DirectoryInfo, directoryId: Direct
 
 export const directoryHelpers = dh
 
+/**
+ * The lock button: save the mode currently shown as this folder's (or listing's)
+ * default, or remove the saved default when there already is one.
+ */
+export function toggleViewModeRule(directoryId?: DirectoryId) {
+  const directory = getActiveDirectory(directoryStore.getSnapshot().context, directoryId)
+  if (!directory) return
+
+  const key = getViewModeRuleKey(directory.directory)
+
+  if (hasViewModeRule(key)) {
+    viewModeRulesHelpers.clearRule(key)
+    return
+  }
+
+  viewModeRulesHelpers.setRule(key, directory.viewMode)
+  // Pinning resolves the temporary state: the tab follows saved rules again.
+  directoryStore.send({ type: 'clearViewOverride', directoryId: directory.directoryId })
+}
+
+export function setViewMode(mode: DirectoryViewMode, directoryId?: DirectoryId) {
+  directoryStore.send({ type: 'setViewMode', mode, directoryId })
+}
+
+viewModeRulesStore.subscribe(() => {
+  directoryStore.send({ type: 'recomputeViewModes' })
+})
+
 // Selectors
 export const selectDirectory = (directoryId: DirectoryId | undefined) => (state: StoreSnapshot<DirectoryContext>) =>
   getActiveDirectory(state.context, directoryId).directory
@@ -652,6 +733,10 @@ export const selectCursorLine = (directoryId: DirectoryId | undefined) => (state
 
 export const selectViewMode = (directoryId: DirectoryId | undefined) => (state: StoreSnapshot<DirectoryContext>) =>
   getActiveDirectory(state.context, directoryId).viewMode
+
+export const selectViewOverride =
+  (directoryId: DirectoryId | undefined) => (state: StoreSnapshot<DirectoryContext>) =>
+    getActiveDirectory(state.context, directoryId).viewOverride
 
 export const selectError = (directoryId: DirectoryId | undefined) => (state: StoreSnapshot<DirectoryContext>) =>
   getActiveDirectory(state.context, directoryId).error

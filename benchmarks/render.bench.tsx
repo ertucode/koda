@@ -94,10 +94,11 @@ beforeAll(async () => {
   directoryStore.trigger.initDirectories({
     directories: [
       { id: DIR_ID, type: 'path', fullPath: BENCH_DIR },
-      { id: GRID_DIR_ID, type: 'path', fullPath: BENCH_DIR, viewMode: 'grid' },
+      { id: GRID_DIR_ID, type: 'path', fullPath: BENCH_DIR },
     ],
     activeDirectoryId: DIR_ID,
   })
+  directoryStore.send({ type: 'setViewMode', mode: 'grid', directoryId: GRID_DIR_ID })
   await Promise.all([directoryHelpers.reload(DIR_ID), directoryHelpers.reload(GRID_DIR_ID)])
 })
 

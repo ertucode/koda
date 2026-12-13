@@ -1,5 +1,5 @@
 import { dialogActions, dialogStore } from './dialogStore'
-import { directoryHelpers, directoryStore } from './directoryStore/directory'
+import { directoryHelpers, directoryStore, toggleViewModeRule } from './directoryStore/directory'
 import { clipboardHelpers } from './clipboardHelpers'
 import { favoritesStore } from './favorites'
 import { layoutModel } from './initializeDirectory'
@@ -25,6 +25,7 @@ import { TableItemFinder } from '@/lib/libs/table/TableItemFinder'
 import { fileBrowserSettingsStore } from './settings'
 import { startMoveItems } from './moveItems'
 import { FlattenDialog } from './components/FlattenDialog'
+import { ViewModeRulesDialog } from './components/ViewModeRulesDialog'
 
 const SHORTCUTS_KEY = 'file-browser'
 
@@ -356,7 +357,26 @@ export const FileBrowserShortcuts = {
               directoryId: undefined,
             })
           },
-          label: 'Toggle view mode (list/grid)',
+          label: 'Toggle view mode (this tab)',
+        },
+        {
+          command: 'file_browser_toggle_view_lock',
+          code: { code: 'KeyL', metaKey: true, ctrlKey: true, shiftKey: true },
+          handler: e => {
+            e?.preventDefault()
+            toggleViewModeRule(undefined)
+          },
+          label: 'Save view mode for this folder / remove it',
+        },
+        {
+          command: 'file_browser_manage_view_modes',
+          handler: () => {
+            dialogActions.open({
+              component: ViewModeRulesDialog,
+              props: {},
+            })
+          },
+          label: 'Manage saved view modes',
         },
         {
           command: 'file_browser_dev_tools',

@@ -257,7 +257,6 @@ export const CustomLayoutsDialog = function CustomLayoutsDialog() {
           return {
             id,
             ...directory.directory,
-            viewMode: directory.viewMode,
           }
         })
 
@@ -312,7 +311,6 @@ export const CustomLayoutsDialog = function CustomLayoutsDialog() {
         return {
           id,
           ...directory.directory,
-          viewMode: directory.viewMode,
         }
       })
       const activeDirectoryId = snapshot.context.activeDirectoryId
@@ -371,7 +369,6 @@ export const CustomLayoutsDialog = function CustomLayoutsDialog() {
           return {
             id,
             ...directory.directory,
-            viewMode: directory.viewMode,
           }
         })
 

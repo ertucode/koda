@@ -3,6 +3,7 @@ import { directoryStore } from '../directoryStore/directory'
 import { DirectoryContextProvider } from '../DirectoryContext'
 import { FolderBreadcrumb } from './FolderBreadcrumb'
 import { FileBrowserOptionsSection } from './FileBrowserOptionsSection'
+import { ViewModeControl } from './ViewModeControl'
 import { shallowEqual } from '@xstate/store'
 import { StringUtils } from '@common/StringUtils'
 import { getFullPathForBuffer } from '../directoryStore/directoryPureHelpers'
@@ -31,6 +32,7 @@ export function BottomToolbar() {
       </DirectoryContextProvider>
       <div className="ml-auto flex items-center gap-2">
         <VimStatus />
+        <ViewModeControl directoryId={activeDirectoryId} />
         <FileBrowserOptionsSection />
       </div>
     </div>

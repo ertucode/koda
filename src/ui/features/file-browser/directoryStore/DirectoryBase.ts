@@ -14,6 +14,15 @@ export type DirectoryType = DirectoryInfo['type']
 export type ListingDirectoryInfo = Exclude<DirectoryInfo, { type: 'path' }>
 export type DirectoryViewMode = 'list' | 'grid'
 
+/**
+ * A view mode chosen for one tab only, overriding saved folder rules until the tab
+ * is closed or the user switches back to `prev`.
+ */
+export type DirectoryViewModeOverride = {
+  mode: DirectoryViewMode
+  prev: DirectoryViewMode
+}
+
 export type DirectoryId = Brands.DirectoryId
 export type DerivedDirectoryItem = VimEngine.BufferItem
 export type RealDirectoryItem = Extract<DerivedDirectoryItem, { type: 'real' }>
@@ -34,7 +43,9 @@ export type DirectoryContextDirectory = {
   error: GenericError | undefined
   historyStack: HistoryStack<DirectoryInfo>
   pendingSelection: string | string[] | null
+  /** Effective view mode, kept in sync with the override and the saved rules. */
   viewMode: DirectoryViewMode
+  viewOverride: DirectoryViewModeOverride | undefined
   localSort: DirectoryLocalSort | undefined
 }
 

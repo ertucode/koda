@@ -2,7 +2,7 @@ import { homeDirectory } from '@/getWindowElectron'
 import { PathHelpers } from '@common/PathHelpers'
 import { recentsStore } from '../recents'
 import { tagsStore } from '../tags'
-import { DirectoryInfo, DirectoryViewMode, ListingDirectoryInfo } from './DirectoryBase'
+import { DirectoryViewMode, ListingDirectoryInfo } from './DirectoryBase'
 
 type ListingDirectorySource = {
   defaultViewMode: DirectoryViewMode
@@ -58,15 +58,4 @@ export function removeStaleListingPaths(directory: ListingDirectoryInfo, existin
 
 export function getDefaultListingViewMode(directory: ListingDirectoryInfo): DirectoryViewMode {
   return getListingDirectorySource(directory).defaultViewMode
-}
-
-export function getInitialDirectoryViewMode(directory: DirectoryInfo): DirectoryViewMode {
-  return directory.type === 'path' ? 'list' : getDefaultListingViewMode(directory)
-}
-
-export function getViewModeAfterNavigation(
-  directory: DirectoryInfo,
-  currentViewMode: DirectoryViewMode
-): DirectoryViewMode {
-  return directory.type === 'recents' ? getDefaultListingViewMode(directory) : currentViewMode
 }

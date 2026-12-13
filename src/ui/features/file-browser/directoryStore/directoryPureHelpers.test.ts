@@ -22,6 +22,7 @@ function createDirectory(directoryId: DirectoryId, fullPath: string): DirectoryC
     historyStack: new HistoryStack([]),
     pendingSelection: null,
     viewMode: 'list',
+    viewOverride: undefined,
     localSort: undefined,
   }
 }

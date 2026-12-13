@@ -63,7 +63,6 @@ export namespace LayoutDevMode {
       return {
         id,
         ...directory.directory,
-        viewMode: directory.viewMode,
       }
     })
     const activeDirectoryId = snapshot.context.activeDirectoryId
