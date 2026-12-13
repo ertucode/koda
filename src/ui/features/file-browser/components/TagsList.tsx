@@ -1,4 +1,4 @@
-import { PencilIcon } from "lucide-react";
+import { PencilIcon, SquareIcon, CheckSquare2Icon, HistoryIcon } from "lucide-react";
 import { useSelector } from "@xstate/store/react";
 import {
   tagsStore,
@@ -6,6 +6,7 @@ import {
   TAG_COLOR_CLASSES,
   type TagColor,
   selectFileCountWithTag,
+  selectTagOpensInLastActiveTab,
 } from "../tags";
 import { useState } from "react";
 import { clsx } from "@/lib/functions/clsx";
@@ -19,6 +20,12 @@ import {
   isFileDragEvent,
   resolveDragItemsFromEvent,
 } from "@/lib/functions/dragDrop";
+import {
+  ContextMenu,
+  ContextMenuList,
+  useContextMenu,
+} from "@/lib/components/context-menu";
+import { TextWithIcon } from "@/lib/components/text-with-icon";
 
 interface TagsListProps {
   className?: string;
@@ -45,6 +52,7 @@ function TagListItem({ tag }: { tag: TagColor }) {
   const [editingTag, setEditingTag] = useState<boolean>(false);
   const [editValue, setEditValue] = useState("");
   const [isDragOver, setIsDragOver] = useState(false);
+  const contextMenu = useContextMenu<TagColor>();
   const activeDirectoryId = useSelector(
     directoryStore,
     (s) => s.context.activeDirectoryId,
@@ -60,6 +68,10 @@ function TagListItem({ tag }: { tag: TagColor }) {
 
   const fileCount = useSelector(tagsStore, selectFileCountWithTag(tag));
   const tagName = useSelector(tagsStore, (s) => s.context.tagConfig[tag]);
+  const opensInLastActiveTab = useSelector(
+    tagsStore,
+    selectTagOpensInLastActiveTab(tag),
+  );
 
   const handleTagClick = () => {
     if (fileCount > 0) {
@@ -145,6 +157,7 @@ function TagListItem({ tag }: { tag: TagColor }) {
           isDragOver && `ring-${tag}-500 ${TAG_COLOR_CLASSES[tag].bg}`,
         )}
         onClick={() => !editingTag && handleTagClick()}
+        onContextMenu={(e) => contextMenu.onRightClick(e, tag)}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -169,6 +182,14 @@ function TagListItem({ tag }: { tag: TagColor }) {
         ) : (
           <>
             <span className="truncate flex-1 text-left">{tagName}</span>
+            {opensInLastActiveTab && (
+              <span
+                className="flex flex-shrink-0 group-hover:hidden"
+                title="Folders open in the last active tab"
+              >
+                <HistoryIcon className="size-3 opacity-50" />
+              </span>
+            )}
             <span className="text-gray-500 text-[10px] flex-shrink-0 w-4 text-right group-hover:hidden">
               {fileCount}
             </span>
@@ -179,6 +200,28 @@ function TagListItem({ tag }: { tag: TagColor }) {
           </>
         )}
       </div>
+      {contextMenu.isOpen && (
+        <ContextMenu menu={contextMenu}>
+          <ContextMenuList
+            items={[
+              {
+                onClick: () =>
+                  tagsStore.send({
+                    type: "toggleOpenInLastActiveTab",
+                    color: tag,
+                  }),
+                view: (
+                  <TextWithIcon
+                    icon={opensInLastActiveTab ? CheckSquare2Icon : SquareIcon}
+                  >
+                    Open folders in last active tab
+                  </TextWithIcon>
+                ),
+              },
+            ]}
+          />
+        </ContextMenu>
+      )}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { directoryStore, loadDirectoryInfo } from './directory'
 import { directoryLoadingHelpers } from './directoryLoadingStore'
 import { recentsStore } from '../recents'
 import { fileBrowserSettingsStore, fileBrowserSettingsHelpers } from '../settings'
-import { TagColor } from '../tags'
+import { TagColor, tagsStore, selectTagOpensInLastActiveTab } from '../tags'
 import { FileBrowserCache } from '../FileBrowserCache'
 import { directoryDerivedStores } from './directorySubscriptions'
 import { DirectoryInfo, DirectoryId, DirectoryContextDirectory, DerivedDirectoryItem } from './DirectoryBase'
@@ -20,6 +20,7 @@ import {
   getBufferSelection,
   getCursorLine,
   getCursorLineForDirectoryId,
+  getLastActivePathDirectoryId,
 } from './directoryPureHelpers'
 import { initialDirectoryInfo } from '../defaultPath'
 import { ArchiveHelpers } from '@common/ArchiveHelpers'
@@ -319,6 +320,19 @@ export const directoryHelpers = {
           return
         }
       }
+
+      const snapshot = directoryStore.getSnapshot()
+      const context = getActiveDirectory(snapshot.context, directoryId)
+      const directory = context.directory
+      if (directory.type === 'tags' && selectTagOpensInLastActiveTab(directory.color)(tagsStore.get())) {
+        const targetDirectoryId = getLastActivePathDirectoryId(snapshot.context, context.directoryId)
+        if (targetDirectoryId) {
+          void cd({ type: 'path', fullPath }, true, targetDirectoryId)
+          directoryStore.trigger.setActiveDirectoryId({ directoryId: targetDirectoryId })
+          return
+        }
+      }
+
       cd({ type: 'path', fullPath }, true, directoryId)
     } else {
       if (windowArgs.isSelectAppMode) {

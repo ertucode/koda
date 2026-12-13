@@ -97,6 +97,14 @@ function getVimCursorFullPath(d: DirectoryContextDirectory): string | false {
   return getFullPathForBuffer(d.directory)
 }
 
+const MAX_ACTIVE_DIRECTORY_HISTORY = 20
+
+function pushActiveDirectoryHistory(history: DirectoryId[], directoryId: DirectoryId): DirectoryId[] {
+  const next = history.filter(id => id !== directoryId)
+  next.push(directoryId)
+  return next.slice(-MAX_ACTIVE_DIRECTORY_HISTORY)
+}
+
 const dummyDirectoryId = 'dummmyy' as DirectoryId // kimse dokunmadan initialize edilmeli zaten
 
 export const directoryStore = createStore({
@@ -119,6 +127,7 @@ export const directoryStore = createStore({
     },
     directoryOrder: [dummyDirectoryId],
     activeDirectoryId: dummyDirectoryId,
+    activeDirectoryHistory: [dummyDirectoryId],
     vim: VimEngine.defaultState(),
   } as DirectoryContext,
   emits: {
@@ -355,6 +364,7 @@ export const directoryStore = createStore({
       return {
         ...context,
         activeDirectoryId: event.directoryId,
+        activeDirectoryHistory: pushActiveDirectoryHistory(context.activeDirectoryHistory, event.directoryId),
       }
     },
     createDirectory: (context, event: { tabId?: string; fullPath?: string }, enqueue) => {
@@ -416,6 +426,7 @@ export const directoryStore = createStore({
       return {
         ...context,
         activeDirectoryId: directoryId,
+        activeDirectoryHistory: pushActiveDirectoryHistory(context.activeDirectoryHistory, directoryId),
         directoriesById: {
           ...context.directoriesById,
           [directoryId]: directoryContext,
@@ -439,6 +450,7 @@ export const directoryStore = createStore({
           ...context.directoriesById,
         },
         directoryOrder: newItemOrder,
+        activeDirectoryHistory: context.activeDirectoryHistory.filter(id => id !== event.directoryId),
       }
     },
 
@@ -458,6 +470,7 @@ export const directoryStore = createStore({
           ...context.directoriesById,
         },
         directoryOrder: newItemOrder,
+        activeDirectoryHistory: context.activeDirectoryHistory.filter(id => !event.directoryIds.includes(id)),
       }
     },
     initDirectories: (
@@ -491,6 +504,7 @@ export const directoryStore = createStore({
         ),
         directoryOrder: event.directories.map(d => d.id as DirectoryId),
         activeDirectoryId: event.activeDirectoryId as DirectoryId,
+        activeDirectoryHistory: [event.activeDirectoryId as DirectoryId],
         vim: VimEngine.defaultState(),
       }
       for (const directory of event.directories) {

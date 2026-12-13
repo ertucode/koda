@@ -44,6 +44,8 @@ const tagsSchema = z.object({
   tagConfig: tagConfigSchema,
   fileTags: fileTagsSchema,
   lastUsedTag: lastUsedTagSchema,
+  // Tags whose folders should open in the tab that was active before the tags listing.
+  openInLastActiveTabTags: z.array(z.enum(TAG_COLORS)).default([]),
 })
 const tagPersistence = createAsyncStoragePersistence(AsyncStorageKeys.tags, tagsSchema)
 
@@ -65,6 +67,7 @@ export const tagsStore = createStore({
     tagConfig: defaultTagConfig,
     fileTags: {},
     lastUsedTag: null,
+    openInLastActiveTabTags: [],
   }),
   on: {
     setTagName: (context, event: { color: TagColor; name: string }) => ({
@@ -194,6 +197,16 @@ export const tagsStore = createStore({
         fileTags,
       }
     },
+
+    toggleOpenInLastActiveTab: (context, event: { color: TagColor }) => {
+      const isEnabled = context.openInLastActiveTabTags.includes(event.color)
+      return {
+        ...context,
+        openInLastActiveTabTags: isEnabled
+          ? context.openInLastActiveTabTags.filter(color => color !== event.color)
+          : [...context.openInLastActiveTabTags, event.color],
+      }
+    },
   },
 })
 
@@ -222,6 +235,9 @@ export const selectFileCountWithTag = (color: TagColor) => (state: ReturnType<ty
 
 export const selectHasTag = (fullPath: string, color: TagColor) => (state: ReturnType<typeof tagsStore.get>) =>
   (state.context.fileTags[fullPath] || []).includes(color)
+
+export const selectTagOpensInLastActiveTab = (color: TagColor) => (state: ReturnType<typeof tagsStore.get>) =>
+  state.context.openInLastActiveTabTags.includes(color)
 
 export const selectEveryFileHasSameTags = (fullPaths: string[]) => (state: ReturnType<typeof tagsStore.get>) => {
   if (fullPaths.length < 2) return true

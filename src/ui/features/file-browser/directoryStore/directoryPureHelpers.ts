@@ -49,6 +49,23 @@ export function getActiveDirectory(context: DirectoryContext, directoryId: Direc
   const dirId = directoryId ?? context.activeDirectoryId
   return context.directoriesById[dirId]
 }
+
+/**
+ * Finds the directory tab that was active before the given directory, skipping tags/recents
+ * listings and tabs that no longer exist.
+ */
+export function getLastActivePathDirectoryId(
+  state: DirectoryContext,
+  currentDirectoryId: DirectoryId
+): DirectoryId | undefined {
+  for (let i = state.activeDirectoryHistory.length - 1; i >= 0; i--) {
+    const directoryId = state.activeDirectoryHistory[i]
+    if (directoryId === currentDirectoryId) continue
+    const directory = state.directoriesById[directoryId]
+    if (directory?.directory.type === 'path') return directoryId
+  }
+  return undefined
+}
 export function getFullPathForBuffer(directory: DirectoryInfo) {
   if (directory.type === 'path') return directory.fullPath
   return getListingDirectoryKey(directory)

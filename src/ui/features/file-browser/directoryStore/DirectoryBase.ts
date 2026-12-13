@@ -42,5 +42,8 @@ export type DirectoryContext = {
   directoriesById: { [id: DirectoryId]: DirectoryContextDirectory }
   directoryOrder: DirectoryId[]
   activeDirectoryId: DirectoryId
+  // Most recently activated directories, oldest first. Used to find the tab that was
+  // active before the current one (e.g. when opening tag results in another tab).
+  activeDirectoryHistory: DirectoryId[]
   vim: VimEngine.State
 }

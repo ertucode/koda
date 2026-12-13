@@ -9,7 +9,7 @@ vi.mock('@/getWindowElectron', () => ({
 import { HistoryStack } from '@common/history-stack'
 import { VimEngine } from '@common/VimEngine'
 import { DirectoryContext, DirectoryContextDirectory, DirectoryId } from './DirectoryBase'
-import { getInsertBuffer } from './directoryPureHelpers'
+import { getInsertBuffer, getLastActivePathDirectoryId } from './directoryPureHelpers'
 
 function createDirectory(directoryId: DirectoryId, fullPath: string): DirectoryContextDirectory {
   return {
@@ -39,6 +39,7 @@ function createState(overrides: Partial<DirectoryContext> = {}): DirectoryContex
     },
     directoryOrder: [downloadsId, homeId],
     activeDirectoryId: downloadsId,
+    activeDirectoryHistory: [downloadsId],
     vim: {
       ...VimEngine.defaultState(),
       mode: 'insert',
@@ -68,5 +69,42 @@ describe('getInsertBuffer', () => {
   it('does not return a buffer outside insert mode', () => {
     const state = createState({ vim: { ...VimEngine.defaultState(), mode: 'normal' } })
     expect(getInsertBuffer(state, downloadsId)).toBeUndefined()
+  })
+})
+
+describe('getLastActivePathDirectoryId', () => {
+  const downloadsId = 'downloads' as DirectoryId
+  const homeId = 'home' as DirectoryId
+  const tagsId = 'tags' as DirectoryId
+
+  function withTagsDirectory(state: DirectoryContext): DirectoryContext {
+    return {
+      ...state,
+      directoryOrder: [...state.directoryOrder, tagsId],
+      directoriesById: {
+        ...state.directoriesById,
+        [tagsId]: {
+          ...createDirectory(tagsId, 'tag:red'),
+          directory: { type: 'tags', color: 'red' },
+        },
+      },
+    }
+  }
+
+  it('returns the previously active path directory', () => {
+    const state = createState({ activeDirectoryHistory: [downloadsId, homeId] })
+    expect(getLastActivePathDirectoryId(state, homeId)).toBe(downloadsId)
+  })
+
+  it('skips tags listings', () => {
+    const state = withTagsDirectory(
+      createState({ activeDirectoryHistory: [downloadsId, tagsId, homeId] })
+    )
+    expect(getLastActivePathDirectoryId(state, homeId)).toBe(downloadsId)
+  })
+
+  it('returns undefined when there is no other path directory', () => {
+    const state = createState({ activeDirectoryHistory: [homeId] })
+    expect(getLastActivePathDirectoryId(state, homeId)).toBeUndefined()
   })
 })
