@@ -24,10 +24,12 @@ export const perDirectoryDataHelpers = {
       const dirData = perDirectoryData[directoryId];
       const lastClick = dirData.lastClick;
 
+      const hasSelectionModifier = e.metaKey || e.ctrlKey || e.shiftKey;
       if (
         lastClick &&
         lastClick.index === index &&
-        now - lastClick.timestamp < DIFF_FOR_CLICK
+        now - lastClick.timestamp < DIFF_FOR_CLICK &&
+        !hasSelectionModifier
       ) {
         e.preventDefault();
         e.stopPropagation();

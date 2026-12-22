@@ -9,6 +9,8 @@ import { useSelector } from '@xstate/store/react'
 import { captureDivAsBase64 } from '@/lib/functions/captureDiv'
 import { PathHelpers } from '@common/PathHelpers'
 import { findGridIndexAtPosition } from '@/lib/libs/table/gridGeometry'
+import { selectBuffer } from './directoryStore/directoryPureHelpers'
+import { buildSelectionRange } from './directoryStore/selectionGeometry'
 
 // Type for drag items (shared with components)
 export type DragItem = {
@@ -30,6 +32,7 @@ type FileDragDropContext = {
   isDragToSelect: boolean
   dragToSelectDirectoryId: DirectoryId | null
   dragToSelectWithMetaKey: boolean
+  dragToSelectBaseIndexes: Set<number> | null
   dragToSelectStartPosition: { x: number; y: number } | null
   // Track active drag for in-app drops (since native drag doesn't use dataTransfer)
   activeDrag: ActiveDrag
@@ -44,6 +47,7 @@ export const fileDragDropStore = createStore({
     isDragToSelect: false,
     dragToSelectDirectoryId: null,
     dragToSelectWithMetaKey: false,
+    dragToSelectBaseIndexes: null,
     dragToSelectStartPosition: null,
     activeDrag: null,
     items: null,
@@ -62,6 +66,7 @@ export const fileDragDropStore = createStore({
       event: {
         directoryId: DirectoryId
         withMetaKey: boolean
+        baseIndexes: Set<number>
         startPosition: { x: number; y: number }
       }
     ) => ({
@@ -69,6 +74,7 @@ export const fileDragDropStore = createStore({
       isDragToSelect: true,
       dragToSelectDirectoryId: event.directoryId,
       dragToSelectWithMetaKey: event.withMetaKey,
+      dragToSelectBaseIndexes: event.baseIndexes,
       dragToSelectStartPosition: event.startPosition,
     }),
     adjustStartPosition: (context, event: { deltaY: number }) => ({
@@ -83,6 +89,7 @@ export const fileDragDropStore = createStore({
       isDragToSelect: false,
       dragToSelectDirectoryId: null,
       dragToSelectWithMetaKey: false,
+      dragToSelectBaseIndexes: null,
       dragToSelectStartPosition: null,
     }),
     setActiveDrag: (context, event: { activeDrag: ActiveDrag }) => ({
@@ -99,6 +106,7 @@ export const fileDragDropStore = createStore({
       isDragToSelect: false,
       dragToSelectDirectoryId: null,
       dragToSelectWithMetaKey: false,
+      dragToSelectBaseIndexes: null,
       dragToSelectStartPosition: null,
       activeDrag: null,
       items: null,
@@ -147,6 +155,10 @@ let autoScrollState: {
   lastMouseX: 0,
   lastMouseY: 0,
 }
+
+const DRAG_SELECT_THRESHOLD = 4
+let dragToSelectMoved = false
+let suppressNextClick = false
 
 // Constants for auto-scroll behavior
 const AUTO_SCROLL_EDGE_THRESHOLD = 50 // Distance from edge to start scrolling when inside (px)
@@ -199,7 +211,7 @@ const autoScrollLoop = () => {
       fileDragDropStore.send({ type: 'adjustStartPosition', deltaY: -actualScrollDelta })
     }
     // Update selection after scrolling since visible items changed
-    updateSelectionFromMousePosition()
+    updateSelectionFromMousePosition(true)
   }
 
   // Continue the loop while drag-to-select is active
@@ -218,25 +230,39 @@ const handleGlobalMouseMove = (e: MouseEvent) => {
   updateSelectionFromMousePosition()
 }
 
+const finishDragToSelect = () => {
+  const dragState = fileDragDropStore.getSnapshot()
+  if (!dragState.context.isDragToSelect) return
+
+  if (dragToSelectMoved) {
+    // A drag that ends over an item still produces a click event; make sure it
+    // does not toggle/collapse the selection that the drag just created.
+    suppressNextClick = true
+    window.setTimeout(() => {
+      suppressNextClick = false
+    }, 0)
+  }
+
+  dragToSelectMoved = false
+  fileDragDropStore.send({ type: 'endDragToSelect' })
+  document.body.removeEventListener('mouseup', handleGlobalMouseUp)
+  document.body.removeEventListener('mousemove', handleGlobalMouseMove)
+
+  // Stop auto-scroll
+  if (autoScrollState.animationFrameId !== null) {
+    cancelAnimationFrame(autoScrollState.animationFrameId)
+  }
+  autoScrollState = {
+    container: null,
+    animationFrameId: null,
+    lastMouseX: 0,
+    lastMouseY: 0,
+  }
+}
+
 // Global mouse up handler for drag-to-select
 const handleGlobalMouseUp = () => {
-  const dragState = fileDragDropStore.getSnapshot()
-  if (dragState.context.isDragToSelect) {
-    fileDragDropStore.send({ type: 'endDragToSelect' })
-    document.body.removeEventListener('mouseup', handleGlobalMouseUp)
-    document.body.removeEventListener('mousemove', handleGlobalMouseMove)
-
-    // Stop auto-scroll
-    if (autoScrollState.animationFrameId !== null) {
-      cancelAnimationFrame(autoScrollState.animationFrameId)
-    }
-    autoScrollState = {
-      container: null,
-      animationFrameId: null,
-      lastMouseX: 0,
-      lastMouseY: 0,
-    }
-  }
+  finishDragToSelect()
 }
 
 // Find the row index at a given Y position within the container
@@ -331,37 +357,59 @@ export const findRowIndexAtPosition = (
 }
 
 // Update selection based on current mouse position (called during drag and scroll)
-const updateSelectionFromMousePosition = () => {
+const updateSelectionFromMousePosition = (force = false) => {
   const { container, lastMouseX, lastMouseY } = autoScrollState
   if (!container) return
 
   const dragState = fileDragDropStore.getSnapshot()
-  if (!dragState.context.isDragToSelect || !dragState.context.dragToSelectDirectoryId || !dragState.context.dragToSelectStartPosition) return
+  if (
+    !dragState.context.isDragToSelect ||
+    !dragState.context.dragToSelectDirectoryId ||
+    !dragState.context.dragToSelectStartPosition
+  ) {
+    return
+  }
+
+  const startPosition = dragState.context.dragToSelectStartPosition
+  if (!force && !dragToSelectMoved) {
+    const dx = lastMouseX - startPosition.x
+    const dy = lastMouseY - startPosition.y
+    if (Math.hypot(dx, dy) < DRAG_SELECT_THRESHOLD) return
+  }
+  dragToSelectMoved = true
 
   const directoryId = dragState.context.dragToSelectDirectoryId
-  const startIdx = findRowIndexAtPosition(container, dragState.context.dragToSelectStartPosition, directoryId)
+  const listElement = document.querySelector(`[data-list-id="${directoryId}"]`) as HTMLElement | null
+  if (!listElement) return
+
+  const startIdx = findRowIndexAtPosition(listElement, startPosition, directoryId)
   if (startIdx === null) return
 
-  const currentIdx = findRowIndexAtPosition(container, { x: lastMouseX, y: lastMouseY }, directoryId)
+  const currentIdx = findRowIndexAtPosition(listElement, { x: lastMouseX, y: lastMouseY }, directoryId)
   if (currentIdx === null) return
 
   const state = directoryStore.getSnapshot()
   const directory = state.context.directoriesById[directoryId]
   if (!directory) return
 
-  // Create selection range from start to current (linear selection for simplicity during scroll)
-  const minIdx = Math.min(startIdx, currentIdx)
-  const maxIdx = Math.max(startIdx, currentIdx)
+  const count = Number(listElement.dataset.gridCount ?? listElement.dataset.rowCount ?? directory.directoryData.length)
+  if (!(count > 0)) return
+
+  const viewMode = directory.viewMode
+  const columns = viewMode === 'grid' ? Math.max(1, Number(listElement.dataset.gridColumns ?? 1)) : 1
+  const range = buildSelectionRange(startIdx, currentIdx, count, { viewMode, columns })
   const newIndexes = new Set<number>()
 
-  for (let i = minIdx; i <= maxIdx; i++) {
-    newIndexes.add(i)
+  if (dragState.context.dragToSelectWithMetaKey && dragState.context.dragToSelectBaseIndexes) {
+    for (const index of dragState.context.dragToSelectBaseIndexes) newIndexes.add(index)
   }
+  for (const index of range) newIndexes.add(index)
 
   directoryStore.send({
     type: 'setSelection',
     indexes: newIndexes,
-    last: currentIdx,
+    last: startIdx,
+    cursorLine: currentIdx,
     directoryId,
   })
 }
@@ -375,10 +423,18 @@ export const fileDragDropHandlers = {
     startPosition: { x: number; y: number },
     scrollContainer?: HTMLElement | null
   ) => {
+    const snapshot = directoryStore.getSnapshot()
+    const buffer = selectBuffer(snapshot.context, directoryId)
+    const baseIndexes = withMetaKey ? new Set(buffer?.selection.indexes ?? []) : new Set<number>()
+
+    dragToSelectMoved = false
+    suppressNextClick = false
+
     fileDragDropStore.send({
       type: 'startDragToSelect',
       directoryId,
       withMetaKey,
+      baseIndexes,
       startPosition,
     })
     // Add global mouseup listener to handle release anywhere
@@ -400,20 +456,13 @@ export const fileDragDropHandlers = {
 
   // End drag-to-select mode
   endDragToSelect: () => {
-    fileDragDropStore.send({ type: 'endDragToSelect' })
-    document.body.removeEventListener('mouseup', handleGlobalMouseUp)
-    document.body.removeEventListener('mousemove', handleGlobalMouseMove)
+    finishDragToSelect()
+  },
 
-    // Stop auto-scroll
-    if (autoScrollState.animationFrameId !== null) {
-      cancelAnimationFrame(autoScrollState.animationFrameId)
-    }
-    autoScrollState = {
-      container: null,
-      animationFrameId: null,
-      lastMouseX: 0,
-      lastMouseY: 0,
-    }
+  consumeSuppressClick: () => {
+    if (!suppressNextClick) return false
+    suppressNextClick = false
+    return true
   },
 
   // Start native drag - always uses Electron's native drag for outside-app compatibility

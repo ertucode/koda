@@ -5,7 +5,6 @@ import { directoryHelpers } from './directoryStore/directoryHelpers'
 import { perDirectoryDataHelpers } from './directoryStore/perDirectoryData'
 import { getBufferSelection, selectBuffer } from './directoryStore/directoryPureHelpers'
 import { fileDragDropHandlers, fileDragDropStore } from './fileDragDrop'
-import { findRowIndexAtPosition } from './fileDragDrop'
 
 export function fileBrowserListItemProps({
   item: i,
@@ -20,10 +19,20 @@ export function fileBrowserListItemProps({
 }): React.HTMLAttributes<HTMLElement> | undefined {
   if (i.type === 'str') return undefined
   const item = i.item
+  const handleClick = perDirectoryDataHelpers.getOnClick(directoryId, item, index)
   return {
-    onClick: perDirectoryDataHelpers.getOnClick(directoryId, item, index),
+    onClick: e => {
+      if (fileDragDropHandlers.consumeSuppressClick()) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
+      handleClick(e)
+    },
     onMouseDown: e => {
       if (e.button !== 0) return
+      // Shift+click is handled by the click event as an anchor-based range selection.
+      if (e.shiftKey) return
 
       // Check if click is on a no-drag-to-select element (like the file name)
       const target = e.target as HTMLElement
@@ -39,79 +48,10 @@ export function fileBrowserListItemProps({
 
       fileDragDropHandlers.startDragToSelect(
         directoryId,
-        e.metaKey,
+        e.metaKey || e.ctrlKey,
         { x: e.clientX, y: e.clientY },
         scrollContainer,
       )
-    },
-    onMouseEnter: () => {
-      const dragState = fileDragDropStore.getSnapshot()
-
-      // If we're in drag-to-select mode for this directory, update the selection
-      if (dragState.context.isDragToSelect && dragState.context.dragToSelectDirectoryId === directoryId && dragState.context.dragToSelectStartPosition) {
-        const scrollContainer = document.querySelector('[data-scroll-container]') as HTMLElement | null
-        if (!scrollContainer) return
-        const startIdx = findRowIndexAtPosition(
-          scrollContainer,
-          dragState.context.dragToSelectStartPosition,
-          directoryId
-        )
-        if (startIdx === null) return
-        const currentIdx = index
-
-        const state = directoryStore.getSnapshot()
-        const directory = state.context.directoriesById[directoryId]
-        const viewMode = directory?.viewMode ?? 'list'
-        const withMetaKey = dragState.context.dragToSelectWithMetaKey
-
-        // Create selection range from start to current
-        const minIdx = Math.min(startIdx, currentIdx)
-        const maxIdx = Math.max(startIdx, currentIdx)
-        const newIndexes = new Set<number>()
-
-        // If metaKey is pressed, use linear selection regardless of view mode
-        if (viewMode === 'grid' && !withMetaKey) {
-          // In grid mode, select items in a rectangular area. The grid's
-          // columns come from the virtualizer so this also works when only the
-          // visible rows are mounted.
-          const container = document.querySelector(`[data-list-id="${directoryId}"]`) as HTMLElement | null
-          const cols = Math.max(1, Number(container?.dataset.gridColumns ?? 1))
-
-          // Calculate row and column for start and current
-          const startRow = Math.floor(startIdx / cols)
-          const startCol = startIdx % cols
-          const currentRow = Math.floor(currentIdx / cols)
-          const currentCol = currentIdx % cols
-
-          const minRow = Math.min(startRow, currentRow)
-          const maxRow = Math.max(startRow, currentRow)
-          const minCol = Math.min(startCol, currentCol)
-          const maxCol = Math.max(startCol, currentCol)
-
-          // Select all items in the rectangular area
-          const totalItems = directory.directoryData.length
-          for (let row = minRow; row <= maxRow; row++) {
-            for (let col = minCol; col <= maxCol; col++) {
-              const idx = row * cols + col
-              if (idx < totalItems) {
-                newIndexes.add(idx)
-              }
-            }
-          }
-        } else {
-          // In list mode, select all items between start and current
-          for (let i = minIdx; i <= maxIdx; i++) {
-            newIndexes.add(i)
-          }
-        }
-
-        directoryStore.send({
-          type: 'setSelection',
-          indexes: newIndexes,
-          last: currentIdx,
-          directoryId,
-        })
-      }
     },
     onMouseUp: () => {
       const dragState = fileDragDropStore.getSnapshot()

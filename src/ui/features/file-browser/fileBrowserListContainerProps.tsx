@@ -1,4 +1,5 @@
 import { DerivedDirectoryItem, DirectoryId, DirectoryInfo } from './directoryStore/DirectoryBase'
+import { directorySelection } from './directoryStore/directorySelection'
 import { fileDragDropHandlers } from './fileDragDrop'
 import { findGridIndexAtPosition } from '@/lib/libs/table/gridGeometry'
 
@@ -102,7 +103,18 @@ export function fileBrowserListContainerProps({
       // Pass the scroll container for auto-scroll support
       const scrollContainer = e.currentTarget as HTMLElement
 
-      fileDragDropHandlers.startDragToSelect(directoryId, e.metaKey, { x: e.clientX, y: e.clientY }, scrollContainer)
+      fileDragDropHandlers.startDragToSelect(
+        directoryId,
+        e.metaKey || e.ctrlKey,
+        { x: e.clientX, y: e.clientY },
+        scrollContainer
+      )
+    },
+    onClick: e => {
+      if (fileDragDropHandlers.consumeSuppressClick()) return
+      const target = e.target as HTMLElement
+      if (target.closest('[data-list-item]') || target.closest('thead')) return
+      directorySelection.resetSelection(directoryId)
     },
     onDragOver: e => fileDragDropHandlers.handleTableDragOver(e, directoryId),
     onDragLeave: fileDragDropHandlers.handleTableDragLeave,

@@ -8,9 +8,9 @@ import { directoryHelpers } from '../../directoryStore/directory'
 import { ContextMenu, useContextMenu } from '@/lib/components/context-menu'
 import { FileTableRowContextMenu } from '../../FileTableRowContextMenu'
 import { DerivedDirectoryItem, DirectoryId, RealDirectoryItem } from '../../directoryStore/DirectoryBase'
-import { clsx } from '@/lib/functions/clsx'
+import { cn } from '@/lib/functions/clsx'
 import { fileDragDropStore } from '../../fileDragDrop'
-import { FolderIcon } from 'lucide-react'
+import { CheckIcon, FolderIcon } from 'lucide-react'
 import { fileBrowserListItemProps } from '../../fileBrowserListItemProps'
 import { SpreadsheetThumbnail } from './SpreadSheetThumbnail'
 import { PDFThumbnail } from './PDFThumbnail'
@@ -55,11 +55,13 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
 
   return (
     <div
-      className={clsx(
+      className={cn(
         'group relative flex flex-col rounded-lg border border-base-300 hover:bg-base-200 cursor-pointer transition-colors select-none overflow-hidden h-36',
-        isSelected && 'bg-base-content/10 ring-2 ring-primary',
+        isSelected && 'ring-2 ring-primary/50',
         isDragOverThisRow && 'bg-primary/20 ring-2 ring-primary',
-        isCursor && 'bg-primary/20 ring-2 ring-primary',
+        // Cursor is only an outline. Selection is the overlay + check badge,
+        // so a cursor-only item never looks selected.
+        isCursor && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100',
         clipboardState?.isCut && 'opacity-50',
         clipboardState && !clipboardState.isCut && 'ring-2 ring-info/50'
       )}
@@ -83,6 +85,17 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
         {/*   <div className="text-[10px] text-base-content/60">{item.sizeStr}</div> */}
         {/* )} */}
       </div>
+      {isSelected && (
+        <>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-primary/15" />
+          <div
+            aria-label="Selected"
+            className="pointer-events-none absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm ring-2 ring-base-100"
+          >
+            <CheckIcon className="size-3 stroke-[3]" />
+          </div>
+        </>
+      )}
     </div>
   )
 })
@@ -191,7 +204,7 @@ export const FileGridView = memo(function FileGridView() {
         data-grid-item-height={GRID_ITEM_HEIGHT}
         data-grid-gap={GRID_GAP}
         data-grid-padding={GRID_PADDING}
-        className={clsx('h-full overflow-auto p-4', isDragOver && 'ring-2 ring-primary ring-inset')}
+        className={cn('h-full overflow-auto p-4', isDragOver && 'ring-2 ring-primary ring-inset')}
         {...fileBrowserListContainerProps({
           directoryId,
           directory,

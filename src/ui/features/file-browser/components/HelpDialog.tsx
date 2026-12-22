@@ -25,24 +25,32 @@ const helpSections: HelpSection[] = [
   {
     id: 'selection',
     title: 'Seçimi değiştirme',
-    description: 'Cursor hareket ederken seçili dosyaları koruyabilir, artırabilir veya azaltabilirsin.',
+    description:
+      'Cursor ve seçim ayrıdır: hareket cursor’ı taşır, seçimi değiştirmez. Shift ile seçerek ilerleyebilir, Ctrl+Space veya ⌘+Click ile öğe ekleyip çıkarabilirsin.',
     icon: CheckSquare2Icon,
     items: [
       {
-        keys: ['J', 'K'],
-        title: 'Tek seçimle hareket et',
-        description: 'Aşağı veya yukarı gider; önceki seçimi temizleyip yalnızca ulaştığın öğeyi seçer.',
+        keys: ['J / K', '↑ / ↓'],
+        title: 'Cursor’ı hareket ettir',
+        description: 'Seçimi değiştirmeden aşağı veya yukarı gider. Grid görünümünde bir satır hareket eder.',
       },
       {
-        keys: ['Shift', 'J / K'],
-        title: 'Seçime ekle',
-        description: 'Cursor ile yeni öğeye giderken mevcut ve ulaşılan öğeyi seçime ekler. Tekrarlayarak seçimi büyütürsün.',
+        keys: ['H / L', '← / →'],
+        title: 'Yatay hareket',
+        description: 'Seçimi değiştirmeden grid görünümünde aynı satırda sola veya sağa gider.',
+      },
+      {
+        keys: ['Shift', 'J / K / H / L'],
+        title: 'Seçerek hareket et',
+        description:
+          'Cursor ile yeni öğeye giderken geçtiği öğeleri seçime ekler. Mevcut seçim korunur; böylece parçalı seçim oluşabilir.',
         accent: 'success',
       },
       {
-        keys: ['Ctrl', 'J / K'],
-        title: 'Seçimden çıkar',
-        description: 'Hareket ederken mevcut ve ulaşılan öğeyi seçimden çıkarır.',
+        keys: ['Ctrl', 'J / K / H / L'],
+        title: 'Seçimden çıkararak hareket et',
+        description:
+          'Cursor ile hareket ederken geçtiği öğeleri seçimden çıkarır; diğer seçimleri korur. Ok tuşlarında ⌘ + yön tuşları aynı işi yapar.',
         accent: 'warning',
       },
       {
@@ -51,17 +59,33 @@ const helpSections: HelpSection[] = [
         description: 'Diğer seçimleri temizler ve cursor altındaki öğeyi seçer.',
       },
       {
-        keys: ['Shift', 'V'],
+        keys: ['Ctrl', 'Space'],
         title: 'Mevcut öğeyi aç / kapat',
-        description: 'Cursor altındaki öğeyi seçime ekler; zaten seçiliyse seçimden çıkarır.',
+        description: 'Cursor altındaki öğeyi seçime ekler; zaten seçiliyse seçimden çıkarır. Diğer seçimler korunur.',
+      },
+      {
+        keys: ['⌘', 'Click'],
+        title: 'Çoklu seçim',
+        description: 'Tıklanan öğeyi seçime ekler veya seçimden çıkarır; diğer seçimleri korur.',
+        accent: 'success',
+      },
+      {
+        keys: ['Shift', 'Click'],
+        title: 'Aralık seç',
+        description: 'Başlangıç öğesinden tıklanan öğeye kadar olan aralığı seçer.',
       },
       {
         keys: ['⌘', 'A'],
         title: 'Tümünü seç',
-        description: 'Görünür listedeki bütün öğeleri seçer.',
+        description: 'Görünür listedeki bütün öğeleri seçer; cursor bulunduğu yerde kalır.',
+      },
+      {
+        keys: ['Esc'],
+        title: 'Seçimi temizle',
+        description: 'Seçili öğeleri bırakır; cursor yerinde kalır. Boş bir alana tıklamak da seçimi temizler.',
       },
     ],
-    note: 'Grid görünümünde J ve K bir satır aşağı/yukarı hareket eder. Aynı işlemler Shift + ↑/↓ ile de kullanılabilir.',
+    note: 'Grid görünümünde J/K bir satır aşağı/yukarı, H/L aynı satırda sola/sağa hareket eder; Shift ve Ctrl varyasyonları da aynı yön kurallarını kullanır. Grid’de Shift+Click veya drag dikdörtgen, liste görünümünde bitişik aralık seçer. Liste görünümünde H/L/←/→ ile yatay hareket yapılmaz. Seçim hareketi listenin sonunda başa sarmaz.',
   },
 ]
 

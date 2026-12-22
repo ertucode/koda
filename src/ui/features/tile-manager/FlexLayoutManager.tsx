@@ -18,8 +18,11 @@ export const FlexLayoutManager: React.FC = () => {
   const layoutRef = useRef<Layout>(null)
 
   useEffect(() => {
-    FileBrowserShortcuts.init()
+    // Later registrations win when two shortcut groups map the same key. The
+    // file browser owns navigation/selection keys (J/K/H/L); Vim keeps editing
+    // keys and receives pending-operator movements through directorySelection.
     VimShortcuts.init()
+    FileBrowserShortcuts.init()
     WindowStoreShortcuts.init()
     return () => {
       FileBrowserShortcuts.deinit()

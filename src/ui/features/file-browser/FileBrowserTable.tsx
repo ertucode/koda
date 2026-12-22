@@ -1,6 +1,6 @@
 import { ChevronDownIcon, ChevronUpIcon, Loader2Icon, RefreshCwIcon, Settings2Icon } from 'lucide-react'
 import { ContextMenu, useContextMenu } from '../../lib/components/context-menu'
-import { clsx } from '../../lib/functions/clsx'
+import { clsx, cn } from '../../lib/functions/clsx'
 import { useTable } from '../../lib/libs/table/useTable'
 import { useVirtualRows } from '../../lib/libs/table/useVirtualRows'
 import { memo, useEffect, useMemo, useRef } from 'react'
@@ -332,13 +332,13 @@ const TableRow = memo(function TableRow({ row, index, directoryId, item, onConte
   return (
     <tr
       key={row.id}
-      className={clsx(
-        isSelected && 'bg-base-content/10 row-selected',
+      className={cn(
+        'select-none',
+        isSelected && 'bg-primary/10 row-selected',
         isDragOverThisRow && 'bg-primary/20 ring-1 ring-primary ring-inset row-drag-over',
-        isCursor && 'bg-primary/30 row-cursor',
+        isCursor && 'bg-primary/15 ring-2 ring-primary ring-inset row-cursor',
         clipboardState?.isCut && 'opacity-50',
-        clipboardState && !clipboardState.isCut && 'ring-1 ring-inset ring-info/50',
-        'select-none'
+        clipboardState && !clipboardState.isCut && 'ring-1 ring-inset ring-info/50'
       )}
       style={{ height: TABLE_ROW_HEIGHT }}
       data-index={index}

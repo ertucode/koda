@@ -34,12 +34,12 @@ export function ImageThumbnail({ item, fullPath }: { item: GetFilesAndFoldersInD
   return (
     <div ref={ref} className="w-full h-full flex items-center justify-center overflow-hidden bg-base-200">
       {data ? (
-        <img src={data} alt={item.name} className="w-full h-full object-cover" decoding="async" />
+        <img src={data} alt={item.name} className="w-full h-full object-contain" decoding="async" />
       ) : failed && !directFailed ? (
         <img
           src={directSrc}
           alt={item.name}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain"
           loading="lazy"
           decoding="async"
           onError={() => setDirectFailed(true)}

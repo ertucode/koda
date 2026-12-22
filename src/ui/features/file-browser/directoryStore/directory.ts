@@ -261,7 +261,17 @@ export const directoryStore = createStore({
         pendingSelection: event.name,
       })),
 
-    setSelection: (context, event: { indexes: Set<number>; last?: number; directoryId: DirectoryId | undefined }) => {
+    setSelection: (
+      context,
+      event: {
+        indexes: Set<number>
+        /** Anchor index used for shift-range selection. */
+        last?: number
+        /** Only moves the cursor when explicitly provided; selection changes alone keep the cursor in place. */
+        cursorLine?: number
+        directoryId: DirectoryId | undefined
+      }
+    ) => {
       const activeDir = getActiveDirectory(context, event.directoryId)
       const cursorLineFullPath = getVimCursorFullPath(activeDir)
 
@@ -269,17 +279,22 @@ export const directoryStore = createStore({
         return context
       }
 
-      const updatedVim = updateVimCursor(context.vim, cursorLineFullPath, event.last ?? 0)
-      if (updatedVim === context.vim) return context
+      const buffer = context.vim.buffers[cursorLineFullPath]
+      if (!buffer) return context
+
+      const vim =
+        event.cursorLine != null
+          ? updateVimCursor(context.vim, cursorLineFullPath, event.cursorLine)
+          : context.vim
 
       const res: DirectoryContext = {
         ...context,
         vim: {
-          ...updatedVim,
+          ...vim,
           buffers: {
-            ...updatedVim.buffers,
+            ...vim.buffers,
             [cursorLineFullPath]: {
-              ...updatedVim.buffers[cursorLineFullPath],
+              ...vim.buffers[cursorLineFullPath],
               selection: {
                 indexes: event.indexes,
                 last: event.last,
@@ -309,7 +324,14 @@ export const directoryStore = createStore({
       // Check if already selected
       const buffer = context.vim.buffers[cursorLineFullPath]
       if (buffer?.selection.indexes.has(event.index)) {
-        return context
+        // Right-clicking inside a multi-selection keeps the selection intact
+        // but still moves the cursor to the clicked item.
+        const updatedVim = updateVimCursor(context.vim, cursorLineFullPath, event.index)
+        if (updatedVim === context.vim) return context
+        return {
+          ...context,
+          vim: updatedVim,
+        }
       }
 
       const updatedVim = updateVimCursor(context.vim, cursorLineFullPath, event.index)
@@ -346,6 +368,7 @@ export const directoryStore = createStore({
         ...buffer.cursor,
         ...event.cursor,
       }
+      // Cursor and selection are independent: programmatic jumps move only the cursor.
       return {
         ...context,
         vim: newState,
