@@ -67,6 +67,7 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
       )}
       data-index={index}
       data-list-item
+      data-grid-item
       {...fileBrowserListItemProps({
         item,
         index,

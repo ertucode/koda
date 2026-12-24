@@ -608,12 +608,14 @@ export const fileDragDropHandlers = {
     // Always set the directory for preview purposes
     fileDragDropStore.send({ type: 'setDragOverDirectory', directoryId })
 
-    // Check if we're over a no-drag-to-select element (like the file/folder name)
+    // Check if we're over a folder drop zone: the file/folder name in list
+    // view or the whole card in grid view.
     const target = e.target as HTMLElement
-    const isOnNoDragToSelect = target.closest('[data-no-drag-to-select]') !== null
+    const isOnDropZone =
+      target.closest('[data-no-drag-to-select]') !== null || target.closest('[data-grid-item]') !== null
 
-    // If over a folder's no-drag-to-select zone, also highlight that folder row
-    if (isFolder && isOnNoDragToSelect) {
+    // If over a folder's drop zone, also highlight that folder
+    if (isFolder && isOnDropZone) {
       fileDragDropStore.send({ type: 'setDragOverRowIdx', value: idx })
     } else {
       // Otherwise, only highlight the directory (drop into current directory)
