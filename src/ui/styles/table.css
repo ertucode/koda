@@ -80,6 +80,19 @@
   }
 }
 
+/*
+ * Finder-style selection: contiguous selected rows read as one solid block,
+ * so only the outer corners of a run are rounded (handled per-row).
+ */
+.table tbody tr.row-selected > td {
+  border-bottom-color: transparent;
+}
+
+.row-selected svg,
+.row-cursor svg {
+  color: #ffffff !important;
+}
+
 .table-xs {
   @layer daisyui.l1 {
     :not(thead, tfoot) tr {

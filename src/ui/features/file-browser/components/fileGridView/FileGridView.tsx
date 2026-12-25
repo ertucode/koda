@@ -10,7 +10,7 @@ import { FileTableRowContextMenu } from '../../FileTableRowContextMenu'
 import { DerivedDirectoryItem, DirectoryId, RealDirectoryItem } from '../../directoryStore/DirectoryBase'
 import { cn } from '@/lib/functions/clsx'
 import { fileDragDropStore } from '../../fileDragDrop'
-import { CheckIcon, FolderIcon } from 'lucide-react'
+import { FolderIcon } from 'lucide-react'
 import { fileBrowserListItemProps } from '../../fileBrowserListItemProps'
 import { SpreadsheetThumbnail } from './SpreadSheetThumbnail'
 import { PDFThumbnail } from './PDFThumbnail'
@@ -57,13 +57,14 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
     <div
       className={cn(
         'group relative flex flex-col rounded-lg border border-base-300 hover:bg-base-200 cursor-pointer transition-colors select-none overflow-hidden h-36',
-        isSelected && 'ring-2 ring-primary/50',
+        // Finder-like selection: a subtle plate behind the icon and a solid
+        // accent pill behind the name, no ring or check badge.
+        isSelected && 'bg-finder/15 border-finder/30',
         isDragOverThisRow && 'bg-primary/20 ring-2 ring-primary',
-        // Cursor is only an outline. Selection is the overlay + check badge,
-        // so a cursor-only item never looks selected.
-        isCursor && 'ring-2 ring-primary ring-offset-2 ring-offset-base-100',
         clipboardState?.isCut && 'opacity-50',
-        clipboardState && !clipboardState.isCut && 'ring-2 ring-info/50'
+        clipboardState && !clipboardState.isCut && 'ring-2 ring-info/50',
+        // Cursor takes precedence over selection and uses its own dark blue color.
+        isCursor && 'bg-finder-cursor border-blue-400/50 text-white [&_svg]:!text-white'
       )}
       data-index={index}
       data-list-item
@@ -78,25 +79,20 @@ const GridItem = memo(function GridItem({ item, index, directoryId, onContextMen
       <div className="h-[82%] w-full">
         <FileThumbnail item={item.item} fullPath={fullPath} />
       </div>
-      <div className="h-[18%] w-full flex flex-col items-center justify-center px-2 py-1">
-        <div className="text-xs text-center w-full truncate" title={item.item.name}>
+      <div
+        className={cn(
+          'h-[18%] w-full flex items-center justify-center px-2 transition-colors',
+          isSelected && 'bg-finder text-white',
+          isCursor && 'bg-finder-cursor text-white'
+        )}
+      >
+        <div className="w-full text-center text-xs truncate leading-4" title={item.item.name}>
           {item.item.name}
         </div>
         {/* {item.sizeStr && item.type === "file" && ( */}
         {/*   <div className="text-[10px] text-base-content/60">{item.sizeStr}</div> */}
         {/* )} */}
       </div>
-      {isSelected && (
-        <>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-primary/15" />
-          <div
-            aria-label="Selected"
-            className="pointer-events-none absolute right-1.5 top-1.5 z-20 flex size-5 items-center justify-center rounded-full bg-primary text-primary-content shadow-sm ring-2 ring-base-100"
-          >
-            <CheckIcon className="size-3 stroke-[3]" />
-          </div>
-        </>
-      )}
     </div>
   )
 })

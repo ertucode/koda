@@ -322,7 +322,7 @@ type TableRowProps = {
  * significantly improving performance in directories with 300+ items.
  */
 const TableRow = memo(function TableRow({ row, index, directoryId, item, onContextMenu }: TableRowProps) {
-  const { isSelected, isCursor } = useRowState(index, directoryId)
+  const { isSelected, isCursor, isPrevSelected, isNextSelected } = useRowState(index, directoryId)
   const isDragOverThisRow = useDragOverThisRow(item, index, directoryId)
   const clipboardState = useClipboardState(item)
 
@@ -334,11 +334,18 @@ const TableRow = memo(function TableRow({ row, index, directoryId, item, onConte
       key={row.id}
       className={cn(
         'select-none',
-        isSelected && 'bg-primary/10 row-selected',
+        isSelected &&
+          cn(
+            'bg-finder text-finder-content row-selected [&_.file-name-parent-path]:text-finder-content/70',
+            !isPrevSelected && '[&>td:first-child]:rounded-tl-md [&>td:last-child]:rounded-tr-md',
+            !isNextSelected && '[&>td:first-child]:rounded-bl-md [&>td:last-child]:rounded-br-md'
+          ),
         isDragOverThisRow && 'bg-primary/20 ring-1 ring-primary ring-inset row-drag-over',
-        isCursor && 'bg-primary/15 ring-2 ring-primary ring-inset row-cursor',
         clipboardState?.isCut && 'opacity-50',
-        clipboardState && !clipboardState.isCut && 'ring-1 ring-inset ring-info/50'
+        clipboardState && !clipboardState.isCut && 'ring-1 ring-inset ring-info/50',
+        // Cursor takes precedence over selection and uses its own dark blue color.
+        isCursor &&
+          'bg-finder-cursor text-white row-cursor [&>td:first-child]:rounded-l-md [&>td:last-child]:rounded-r-md'
       )}
       style={{ height: TABLE_ROW_HEIGHT }}
       data-index={index}

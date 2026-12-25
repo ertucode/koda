@@ -770,10 +770,13 @@ export function useRowState(index: number, directoryId: DirectoryId | undefined)
     directoryStore,
     s => {
       const buffer = selectBuffer(s.context, directoryId)
-      if (!buffer) return { isSelected: false, isCursor: false }
+      if (!buffer) return { isSelected: false, isCursor: false, isPrevSelected: false, isNextSelected: false }
+      const indexes = buffer.selection.indexes
       return {
-        isSelected: buffer.selection.indexes.has(index),
+        isSelected: indexes.has(index),
         isCursor: buffer.cursor.line === index,
+        isPrevSelected: indexes.has(index - 1),
+        isNextSelected: indexes.has(index + 1),
       }
     },
     shallowEqual
